@@ -24,8 +24,3 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-
-  - package-ecosystem: gitsubmodule
-    directory: /
-    schedule:
-      interval: monthly

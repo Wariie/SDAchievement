@@ -8,16 +8,8 @@ from pathlib import Path
 from typing import Optional, Dict, Any, List
 import ssl
 import tempfile
-import sys
-import os
 
-# Add lib path
-plugin_dir = os.path.dirname(os.path.realpath(__file__))
-lib_path = os.path.join(plugin_dir, "externals", "cachetools", "src")
-sys.path.insert(0, lib_path)
-
-# Use cachetools for better LRU+TTL caching (available via submodule)
-from cachetools import TTLCache
+from ttl_cache import TTLCache
 
 logger = decky.logger
 
@@ -162,7 +154,7 @@ class SteamAPI:
     def _cleanup_expired_memory_cache(self):
         """Clean up expired entries from caches (TTL automatically handled)"""
         try:
-            # TTLCache/SimpleTTLCache handle expiration automatically
+            # TTLCache handles expiration automatically
             # Just log current cache sizes for monitoring
             logger.debug(f"Cache cleanup: Achievement cache size: {len(self.achievement_cache)}, Schema cache size: {len(self.schema_cache)}")
         except Exception as e:

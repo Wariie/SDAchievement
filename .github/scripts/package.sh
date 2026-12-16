@@ -15,10 +15,6 @@ if [[ ! -f dist/index.js ]]; then
   echo "dist/index.js not found - run 'pnpm build' first" >&2
   exit 1
 fi
-if [[ ! -f py_modules/externals/cachetools/src/cachetools/__init__.py ]]; then
-  echo "cachetools submodule missing - run 'git submodule update --init'" >&2
-  exit 1
-fi
 
 STAGE_ROOT="${OUT_DIR}/stage"
 STAGE="${STAGE_ROOT}/${NAME}"
@@ -33,9 +29,6 @@ cp -r py_modules "$STAGE/py_modules"
 # Strip anything that is not needed at runtime
 find "$STAGE" -name '__pycache__' -type d -prune -exec rm -rf {} +
 find "$STAGE" -name '*.pyc' -delete
-CT="$STAGE/py_modules/externals/cachetools"
-rm -rf "$CT/.git" "$CT/.github" "$CT/tests" "$CT/docs" "$CT/tox.ini" "$CT/setup.py" "$CT/setup.cfg" \
-       "$CT/MANIFEST.in" "$CT/pyproject.toml" "$CT/.gitignore" "$CT/.readthedocs.yaml"
 rm -f "$STAGE/py_modules/.keep"
 
 (cd "$STAGE_ROOT" && zip -qr -X "../${ZIP_NAME}" "$NAME")
