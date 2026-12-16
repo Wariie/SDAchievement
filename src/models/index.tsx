@@ -140,3 +140,9 @@ export interface PluginSettings {
   api_key_set?: boolean;
   error?: string;
 }
+// Banner artwork from the backend: one local image (hero, else grid) as a data URL, or the Store header URL
+export interface GameArtwork {
+  hero: string | null;
+  grid: string | null;
+  header: string | null;
+}

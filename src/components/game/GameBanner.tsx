@@ -31,7 +31,7 @@ export const GameBanner: VFC<GameBannerProps> = ({
   }
 
   // Load artwork and prepare display data
-  const { getBestImage } = useGameArtwork(game.app_id || null, false);
+  const { getBestImage } = useGameArtwork(game.app_id || null);
   const isTestMode = game.name.startsWith("[TEST]");
   const displayName = game.name.replace("[TEST] ", "");
 

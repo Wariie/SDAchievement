@@ -11,6 +11,10 @@ interface GameImageProps {
   onError?: () => void;
 }
 
+/**
+ * Small game thumbnail. Uses the Store header URL when the caller has one (a light, browser-cached
+ * image) and only asks the backend for local artwork if that is missing or fails to load.
+ */
 export const GameImage: React.VFC<GameImageProps> = ({
   appId,
   headerImage,
@@ -20,46 +24,35 @@ export const GameImage: React.VFC<GameImageProps> = ({
   onLoad,
   onError
 }) => {
-  const { getBestImage } = useGameArtwork(appId);
+  const [headerFailed, setHeaderFailed] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const useHeader = !!headerImage && !headerFailed;
+  const { artwork, getBestImage } = useGameArtwork(useHeader ? null : appId);
 
-  // Get the best image source - trust getBestImage to handle all fallbacks
-  const imageSrc = hasError ? null : getBestImage(headerImage);
+  // Without a header URL, wait for the backend answer (artwork stays null while loading)
+  const imageSrc = hasError ? null : useHeader ? headerImage : artwork ? getBestImage() : null;
 
-  const handleError = (_e: React.SyntheticEvent<HTMLImageElement>) => {
-    // If image fails to load, show fallback or hide
+  const handleError = () => {
+    if (useHeader) {
+      setHeaderFailed(true);
+      return;
+    }
     setHasError(true);
     onError?.();
   };
 
-  const handleLoad = () => {
-    setHasError(false);
-    onLoad?.();
-  };
-
-  // If we have an error and no fallback icon, don't render anything
-  if (hasError && !fallbackIcon) {
-    return null;
+  if (!imageSrc) {
+    return fallbackIcon ? <div style={style}>{fallbackIcon}</div> : null;
   }
 
-  // If we have an error but have a fallback icon, show it
-  if (hasError && fallbackIcon) {
-    return <div style={style}>{fallbackIcon}</div>;
-  }
-
-  // If we have a valid image source, render the image
-  if (imageSrc) {
-    return (
-      <img
-        src={imageSrc}
-        alt={alt}
-        style={style}
-        onLoad={handleLoad}
-        onError={handleError}
-      />
-    );
-  }
-
-  // No valid source and no fallback, render fallback icon or nothing
-  return fallbackIcon ? <div style={style}>{fallbackIcon}</div> : null;
+  return (
+    <img
+      key={imageSrc}
+      src={imageSrc}
+      alt={alt}
+      style={style}
+      onLoad={onLoad}
+      onError={handleError}
+    />
+  );
 };
