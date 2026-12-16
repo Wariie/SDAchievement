@@ -26,7 +26,7 @@ class SettingsService:
         try:
             if self.settings_file.exists():
                 # Use thread executor for non-blocking file read
-                loop = asyncio.get_event_loop()
+                loop = asyncio.get_running_loop()
                 
                 def read_file():
                     with open(self.settings_file, 'r') as f:
@@ -55,7 +55,7 @@ class SettingsService:
             self.settings_dir.mkdir(parents=True, exist_ok=True)
             
             # Use thread executor for non-blocking file write
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
             content = json.dumps(settings, indent=2)
             
             def write_file():
@@ -82,89 +82,16 @@ class SettingsService:
             decky.logger.error(f"Failed to save settings: {e}")
             return False
 
-    async def set_api_key(self, api_key: str) -> bool:
-        """Set Steam API key"""
-        try:
-            decky.logger.info("Setting Steam API key")
-            
-            # Ensure settings is initialized
-            if not hasattr(self, 'settings') or self.settings is None:
-                self.settings = {}
-            
-            settings = self.settings.copy()
-            settings['steam_api_key'] = api_key
-            return await self.save(settings)
-        except Exception as e:
-            decky.logger.error(f"Failed to set API key: {e}")
-            return False
+    async def update(self, **changes) -> bool:
+        """Apply changes to the current settings and save them; a value of None removes the key"""
+        settings = dict(self.settings or {})
+        for key, value in changes.items():
+            if value is None:
+                settings.pop(key, None)
+            else:
+                settings[key] = value
+        return await self.save(settings)
 
-    async def set_user_id(self, user_id: str) -> bool:
-        """Set Steam user ID"""
-        try:
-            decky.logger.info(f"Setting Steam user ID: {user_id}")
-            
-            # Ensure settings is initialized
-            if not hasattr(self, 'settings') or self.settings is None:
-                self.settings = {}
-            
-            settings = self.settings.copy()
-            settings['steam_user_id'] = user_id
-            return await self.save(settings)
-        except Exception as e:
-            decky.logger.error(f"Failed to set user ID: {e}")
-            return False
-    
-    
-    async def set_test_game(self, app_id: int) -> bool:
-        """Set test game ID"""
-        try:
-            decky.logger.info(f"Setting test game ID: {app_id}")
-            settings = self.settings.copy()
-            settings['test_app_id'] = app_id
-            return await self.save(settings)
-        except Exception as e:
-            decky.logger.error(f"Failed to set test game: {e}")
-            return False
-    
-    async def clear_test_game(self) -> bool:
-        """Clear test game ID"""
-        try:
-            decky.logger.info("Clearing test game ID")
-            settings = self.settings.copy()
-            if 'test_app_id' in settings:
-                del settings['test_app_id']
-            return await self.save(settings)
-        except Exception as e:
-            decky.logger.error(f"Failed to clear test game: {e}")
-            return False
-
-    async def set_tracked_game(self, app_id: int, name: str) -> bool:
-        """Set tracked game"""
-        try:
-            decky.logger.info(f"Setting tracked game: {name} (ID: {app_id})")
-            settings = self.settings.copy()
-            settings['tracked_game'] = {
-                'app_id': app_id,
-                'name': name,
-                'last_checked': None
-            }
-            return await self.save(settings)
-        except Exception as e:
-            decky.logger.error(f"Failed to set tracked game: {e}")
-            return False
-    
-    async def clear_tracked_game(self) -> bool:
-        """Clear tracked game"""
-        try:
-            decky.logger.info("Clearing tracked game")
-            settings = self.settings.copy()
-            if 'tracked_game' in settings:
-                del settings['tracked_game']
-            return await self.save(settings)
-        except Exception as e:
-            decky.logger.error(f"Failed to clear tracked game: {e}")
-            return False
-    
     def get_tracked_game(self) -> Optional[Dict]:
         """Get current tracked game"""
         return self.settings.get('tracked_game')

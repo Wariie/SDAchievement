@@ -2,13 +2,17 @@
 Steam installation scanner service
 Scans local Steam installation to find installed games
 """
+import base64
+import mimetypes
 import re
-import subprocess
 import asyncio
 import decky
 from pathlib import Path
 from typing import List, Dict, Optional
 from .localconfig_parser import LocalConfigParser
+
+# Artwork is sent to the panel as a data URL; skip anything unusually large
+MAX_ARTWORK_BYTES = 8 * 1024 * 1024
 
 
 class SteamScannerService:
@@ -293,40 +297,32 @@ class SteamScannerService:
             return []
         
     def get_game_artwork(self, app_id: int) -> Dict[str, Optional[Path]]:
-        """Return paths to artwork files for a given game (grid, hero, logo, icon)."""
+        """Return paths to the banner artwork of a game: hero and grid (the only images the UI shows)."""
         steam_path = self.get_steam_path()
+        artwork: Dict[str, Optional[Path]] = {"hero": None, "grid": None}
         if not steam_path:
-            return {}
-
+            return artwork
         app_id = int(app_id)
-        artwork: Dict[str, Optional[Path]] = {"grid": None, "hero": None, "logo": None, "icon": None}
 
         # 1. User custom artwork (Steam "Set custom artwork" / SteamGridDB plugin): userdata/<user>/config/grid
         custom_names = {
-            "grid": [f"{app_id}p", f"{app_id}"],        # portrait grid, then wide capsule
             "hero": [f"{app_id}_hero"],
-            "logo": [f"{app_id}_logo"],
-            "icon": [f"{app_id}_icon"],
+            "grid": [f"{app_id}p", f"{app_id}"],        # portrait grid, then wide capsule
         }
         for grid_path in (steam_path / "userdata").glob("*/config/grid"):
             for key, stems in custom_names.items():
-                if artwork[key]:
-                    continue
-                for stem in stems:
-                    found = self._first_existing(grid_path / f"{stem}{ext}" for ext in (".png", ".jpg", ".jpeg", ".webp"))
-                    if found:
-                        artwork[key] = found
-                        break
+                if not artwork[key]:
+                    artwork[key] = self._first_existing(
+                        grid_path / f"{stem}{ext}" for stem in stems for ext in (".png", ".jpg", ".jpeg", ".webp")
+                    )
 
         # 2. Official artwork downloaded by the Steam client: appcache/librarycache
         #    Newer clients:  librarycache/<appid>/library_hero.jpg (sometimes in a <hash>/ subfolder)
         #    Older clients:  librarycache/<appid>_library_hero.jpg
         cache_path = steam_path / "appcache" / "librarycache"
         official_names = {
-            "grid": ["library_600x900.jpg", "library_capsule.jpg", "header.jpg"],
             "hero": ["library_hero.jpg"],
-            "logo": ["logo.png"],
-            "icon": ["icon.jpg"],
+            "grid": ["library_600x900.jpg", "library_capsule.jpg", "header.jpg"],
         }
         app_dir = cache_path / str(app_id)
         sub_dirs = [d for d in app_dir.iterdir() if d.is_dir()] if app_dir.is_dir() else []
@@ -343,6 +339,16 @@ class SteamScannerService:
         return artwork
 
     @staticmethod
+    def file_to_data_url(path: Path) -> Optional[str]:
+        """Encode a local image as a data URL the panel can display (None if not an image or too large)."""
+        mime_type, _ = mimetypes.guess_type(str(path))
+        if not mime_type or not mime_type.startswith("image/"):
+            return None
+        if path.stat().st_size > MAX_ARTWORK_BYTES:
+            return None
+        return f"data:{mime_type};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
+
+    @staticmethod
     def _first_existing(paths) -> Optional[Path]:
         for path in paths:
             try:
@@ -353,16 +359,14 @@ class SteamScannerService:
         return None
     
     def check_is_desktop_mode(self) -> bool:
-        """Quick and lightweight mode detection"""
+        """Desktop Mode runs KWin (X11 on older SteamOS, Wayland on newer); Gaming Mode runs gamescope"""
         try:
-            # Single command to check if kwin_x11 is running
-            result = subprocess.run(['pgrep', '-x', 'kwin_x11'], 
-                                  capture_output=True, 
-                                  timeout=3)
-            
-            is_desktop = result.returncode == 0
-            
-            return is_desktop
-        except (subprocess.TimeoutExpired, FileNotFoundError, Exception):
-            return False
-    
+            for comm in Path("/proc").glob("[0-9]*/comm"):
+                try:
+                    if comm.read_text().strip() in ("kwin_x11", "kwin_wayland"):
+                        return True
+                except OSError:
+                    continue
+        except OSError:
+            pass
+        return False
