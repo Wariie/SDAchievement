@@ -1,6 +1,6 @@
 {
   "name": "decky-achievement",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Decky plugin to track Steam game progress and achievements",
   "type": "module",
   "scripts": {
