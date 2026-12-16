@@ -3,6 +3,7 @@ import { VFC } from "react";
 import { ConfirmModal } from "@decky/ui";
 import { Achievement } from "../../models";
 import { formatTime, formatGlobalPercent } from "../../services/formatters";
+import { achievementIconUrl } from "../../constants/steam";
 
 interface AchievementDetailsModalProps {
   achievement: Achievement;
@@ -40,7 +41,7 @@ export const AchievementDetailsModal: VFC<AchievementDetailsModalProps> = ({
           {achievement.icon && (
             <div style={{ flexShrink: 0 }}>
               <img
-                src={achievement.unlocked ? achievement.icon : achievement.icon_gray}
+                src={achievementIconUrl(achievement.unlocked ? achievement.icon : achievement.icon_gray)}
                 style={{ 
                   width: "64px", 
                   height: "64px", 

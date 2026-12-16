@@ -24,6 +24,25 @@ def redact_secrets(text: str) -> str:
     return _KEY_PARAM_RE.sub(r"\1***", str(text))
 
 
+ACHIEVEMENT_ICON_BASE = "https://shared.akamai.steamstatic.com/community_assets/images/apps"
+_LEGACY_ICON_RE = re.compile(r"^https?://[^/]+/steamcommunity/public/images/apps/(\d+/[^?#]+)", re.IGNORECASE)
+
+
+def achievement_icon_url(app_id: int, value: str) -> str:
+    """Normalize an achievement icon (bare file name or legacy CDN URL) to the community_assets host,
+    which serves icons for both old and new games (legacy hosts 404 for newer games)."""
+    if not value:
+        return ""
+    value = str(value)
+    if value.startswith(("http://", "https://")):
+        match = _LEGACY_ICON_RE.match(value)
+        return f"{ACHIEVEMENT_ICON_BASE}/{match.group(1)}" if match else value
+    file_name = value.rsplit("/", 1)[-1]
+    if not re.fullmatch(r"[\w.\-]+", file_name):
+        return ""
+    return f"{ACHIEVEMENT_ICON_BASE}/{int(app_id)}/{file_name}"
+
+
 def create_error_response(message: str) -> Dict[str, str]:
     """Create standardized error response"""
     return {"error": message}
@@ -321,6 +340,31 @@ class SteamAPI:
         
         return result if result else {"error": f"Failed to fetch schema for app {app_id}"}
 
+    async def get_achievement_icon_files(self, app_id: int) -> Dict[str, Dict[str, str]]:
+        """Current icon file names per achievement, from the keyless IPlayerService/GetGameAchievements.
+
+        GetSchemaForGame icon URLs point at legacy hosts that 404 for newer games; this endpoint
+        returns the file names actually served by the community_assets CDN.
+        Returns {api_name: {"icon": file, "icon_gray": file}} ({} on failure).
+        """
+        cache_key = f"icons_{app_id}"
+        cached = self.schema_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        result = await self._get(
+            f"{self.BASE_URL}/IPlayerService/GetGameAchievements/v1/",
+            {"appid": app_id, "language": "english"},
+        )
+        icons: Dict[str, Dict[str, str]] = {}
+        for ach in ((result or {}).get("response") or {}).get("achievements") or []:
+            name = ach.get("internal_name")
+            if name:
+                icons[name] = {"icon": ach.get("icon") or "", "icon_gray": ach.get("icon_gray") or ""}
+        if icons:
+            self.schema_cache[cache_key] = icons
+        return icons
+
     async def get_player_achievements_raw(self, app_id: int, steam_id: Optional[str] = None) -> Dict:
         steam_id = steam_id or self.steam_id
         if not self.api_key or not steam_id:
@@ -410,6 +454,13 @@ class SteamAPI:
             else:
                 logger.debug(f"Failed to get global achievement percentages for app {app_id}: {global_stats.get('error', 'Unknown error') if global_stats else 'No response'}")
 
+            # Current icon file names (keyless endpoint); schema icon URLs are the fallback
+            try:
+                icon_files = await self.get_achievement_icon_files(app_id)
+            except Exception as icon_error:
+                logger.debug(f"Icon lookup failed for app {app_id}: {icon_error}")
+                icon_files = {}
+
             # Validate that we have achievements data
             if not schema_achs:
                 logger.warning(f"No achievements found in schema for app {app_id}")
@@ -447,8 +498,8 @@ class SteamAPI:
                     "api_name": api_name,
                     "display_name": sch.get("displayName", api_name),
                     "description": sch.get("description", ""),
-                    "icon": sch.get("icon", ""),
-                    "icon_gray": sch.get("icongray", ""),
+                    "icon": achievement_icon_url(app_id, icon_files.get(api_name, {}).get("icon") or sch.get("icon", "")),
+                    "icon_gray": achievement_icon_url(app_id, icon_files.get(api_name, {}).get("icon_gray") or sch.get("icongray", "")),
                     "hidden": sch.get("hidden", 0) == 1,
                     "unlocked": unlocked,
                     "unlock_time": pl.get("unlocktime"),

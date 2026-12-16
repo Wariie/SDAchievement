@@ -4,6 +4,7 @@ import { PanelSectionRow, ButtonItem } from "@decky/ui";
 import { FaCheck, FaLock, FaStar } from "../../utils/icons";
 import { AchievementItemProps } from "../../models";
 import { formatGlobalPercent } from "../../services/formatters";
+import { achievementIconUrl } from "../../constants/steam";
 
 interface AchievementItemExtendedProps extends AchievementItemProps {
   onClick?: () => void;
@@ -33,7 +34,7 @@ export const AchievementItem: VFC<AchievementItemExtendedProps> = memo(({
           {/* Achievement Icon */}
           {achievement.icon && (
             <img
-              src={achievement.unlocked ? achievement.icon : achievement.icon_gray}
+              src={achievementIconUrl(achievement.unlocked ? achievement.icon : achievement.icon_gray)}
               style={{ 
                 width: "48px", 
                 height: "48px", 

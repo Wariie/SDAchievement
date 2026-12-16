@@ -298,26 +298,59 @@ class SteamScannerService:
         if not steam_path:
             return {}
 
-        user_paths = list((steam_path / "userdata").glob("*/config/grid"))
-        artwork = {"grid": None, "hero": None, "logo": None, "icon": None}
+        app_id = int(app_id)
+        artwork: Dict[str, Optional[Path]] = {"grid": None, "hero": None, "logo": None, "icon": None}
 
-        # Check user-specific artwork overrides
-        for grid_path in user_paths:
-            for suffix in ["", "_hero", "_logo", "_icon"]:
-                file = grid_path / f"{app_id}{suffix}.png"
-                if file.exists():
-                    key = suffix[1:] if suffix else "grid"
-                    artwork[key] = file
+        # 1. User custom artwork (Steam "Set custom artwork" / SteamGridDB plugin): userdata/<user>/config/grid
+        custom_names = {
+            "grid": [f"{app_id}p", f"{app_id}"],        # portrait grid, then wide capsule
+            "hero": [f"{app_id}_hero"],
+            "logo": [f"{app_id}_logo"],
+            "icon": [f"{app_id}_icon"],
+        }
+        for grid_path in (steam_path / "userdata").glob("*/config/grid"):
+            for key, stems in custom_names.items():
+                if artwork[key]:
+                    continue
+                for stem in stems:
+                    found = self._first_existing(grid_path / f"{stem}{ext}" for ext in (".png", ".jpg", ".jpeg", ".webp"))
+                    if found:
+                        artwork[key] = found
+                        break
 
-        # Fallback: librarycache (official Steam artwork)
-        cache_path = steam_path / "appcache/librarycache"
-        for key in artwork:
-            if not artwork[key]:
-                fallback = cache_path / f"{app_id}_{key}.jpg"
-                if fallback.exists():
-                    artwork[key] = fallback
-        
+        # 2. Official artwork downloaded by the Steam client: appcache/librarycache
+        #    Newer clients:  librarycache/<appid>/library_hero.jpg (sometimes in a <hash>/ subfolder)
+        #    Older clients:  librarycache/<appid>_library_hero.jpg
+        cache_path = steam_path / "appcache" / "librarycache"
+        official_names = {
+            "grid": ["library_600x900.jpg", "library_capsule.jpg", "header.jpg"],
+            "hero": ["library_hero.jpg"],
+            "logo": ["logo.png"],
+            "icon": ["icon.jpg"],
+        }
+        app_dir = cache_path / str(app_id)
+        sub_dirs = [d for d in app_dir.iterdir() if d.is_dir()] if app_dir.is_dir() else []
+        for key, names in official_names.items():
+            if artwork[key]:
+                continue
+            candidates = []
+            for name in names:
+                candidates.append(app_dir / name)
+                candidates.extend(d / name for d in sub_dirs)
+                candidates.append(cache_path / f"{app_id}_{name}")
+            artwork[key] = self._first_existing(candidates)
+
         return artwork
+
+    @staticmethod
+    def _first_existing(paths) -> Optional[Path]:
+        for path in paths:
+            try:
+                if path.is_file() and path.stat().st_size > 0:
+                    return path
+            except OSError:
+                continue
+        return None
     
     def check_is_desktop_mode(self) -> bool:
         """Quick and lightweight mode detection"""
