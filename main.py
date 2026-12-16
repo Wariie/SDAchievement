@@ -364,7 +364,19 @@ class Plugin:
                             result[key] = url
                 except Exception as sgdb_error:
                     decky.logger.warning(f"SteamGridDB fallback failed for app {app_id}: {sgdb_error}")
-            
+
+            # Last resort: the Store API header image. Newer games only exist on the CDN under a
+            # hashed path (store_item_assets/.../<hash>/header.jpg); the legacy
+            # /steam/apps/<id>/header.jpg URL the frontend would otherwise build returns 404.
+            if not (result.get("hero") or result.get("grid")) and self.api:
+                try:
+                    details = await self.api.get_app_details(app_id)
+                    header = details.get("header_image") if details else None
+                    if header and str(header).startswith("https://"):
+                        result["header"] = header
+                except Exception as details_error:
+                    decky.logger.debug(f"Store header fallback failed for app {app_id}: {details_error}")
+
             return result
         except Exception as e:
             decky.logger.error(f"Failed to get game artwork for {app_id}: {e}")

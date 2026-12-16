@@ -10,6 +10,7 @@ export const useGameArtwork = (appId: number | null, skipLocalAndSteamDB: boolea
     hero: string | null;
     logo: string | null;
     icon: string | null;
+    header: string | null;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -37,7 +38,8 @@ export const useGameArtwork = (appId: number | null, skipLocalAndSteamDB: boolea
           grid: localResult.grid || null,
           hero: localResult.hero || null,
           logo: localResult.logo || null,
-          icon: localResult.icon || null
+          icon: localResult.icon || null,
+          header: localResult.header || null
         };
 
         // If no local artwork found, try SteamGridDB fallback (local files only)
@@ -50,7 +52,8 @@ export const useGameArtwork = (appId: number | null, skipLocalAndSteamDB: boolea
               grid: steamGridDBResult.grid || artworkData.grid,
               hero: steamGridDBResult.hero || artworkData.hero,
               logo: steamGridDBResult.logo || artworkData.logo,
-              icon: steamGridDBResult.icon || artworkData.icon
+              icon: steamGridDBResult.icon || artworkData.icon,
+              header: artworkData.header
             };
           } catch (steamGridDBError) {
             logger.debug("SteamGridDB fallback failed", steamGridDBError);
@@ -74,8 +77,9 @@ export const useGameArtwork = (appId: number | null, skipLocalAndSteamDB: boolea
 
   // Helper function to get the best available image for banner/header use
   const getBestImage = (fallbackHeaderImage?: string): string | null => {
-    // Priority: artwork.hero > artwork.grid > fallback header_image > Steam CDN
-    const artworkImage = artwork ? (artwork.hero || artwork.grid) : null;
+    // Priority: artwork.hero > artwork.grid > Store API header > fallback header_image > legacy Steam CDN
+    // (the legacy CDN URL 404s for newer games, whose assets live under a hashed path)
+    const artworkImage = artwork ? (artwork.hero || artwork.grid || artwork.header) : null;
     
     if (artworkImage) {
       return artworkImage;
