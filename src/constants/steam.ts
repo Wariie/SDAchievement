@@ -10,6 +10,19 @@ export const STEAM_CDN_URLS = {
   LOGO: (appId: number) => `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/logo.png`
 };
 
+/**
+ * Achievement icon URLs from GetSchemaForGame point at legacy hosts
+ * (steamcdn-a.akamaihd.net / cdn.*.steamstatic.com .../steamcommunity/public/images/apps/...).
+ * Icons of newer games only exist on the community_assets host and 404 on the legacy ones;
+ * community_assets serves older games too, so always rewrite to it.
+ */
+const LEGACY_ACHIEVEMENT_ICON_RE = /^https?:\/\/[^/]+\/steamcommunity\/public\/images\/apps\/(\d+\/[^?#]+)/i;
+
+export const achievementIconUrl = (url?: string | null): string | undefined => {
+  if (!url) return undefined;
+  const match = LEGACY_ACHIEVEMENT_ICON_RE.exec(url);
+  return match ? `https://shared.akamai.steamstatic.com/community_assets/images/apps/${match[1]}` : url;
+};
 
 /**
  * Default limits and counts for Steam API calls

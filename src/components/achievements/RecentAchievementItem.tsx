@@ -4,6 +4,7 @@ import { PanelSectionRow, showModal, ButtonItem } from "@decky/ui";
 import { RecentAchievement } from "../../models";
 import { formatTime, getRarityInfo, convertRecentToAchievement } from "../../services/formatters";
 import { AchievementDetailsModal } from "./AchievementDetailsModal";
+import { achievementIconUrl } from "../../constants/steam";
 
 interface RecentAchievementItemProps {
   achievement: RecentAchievement;
@@ -38,7 +39,7 @@ export const RecentAchievementItem: VFC<RecentAchievementItemProps> = memo(({ ac
         <div style={{ flexShrink: 0, marginTop: "2px" }}>
           {achievement.icon ? (
             <img
-              src={achievement.icon}
+              src={achievementIconUrl(achievement.icon)}
               alt={achievement.achievement_name}
               style={{
                 width: "48px",
