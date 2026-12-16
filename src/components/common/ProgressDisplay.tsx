@@ -1,23 +1,28 @@
 // components/common/ProgressDisplay.tsx
 import { VFC, memo } from "react";
-import { ProgressBarWithInfo } from "@decky/ui";
+import { ProgressBar } from "@decky/ui";
 import { ProgressDisplayProps } from "../../models";
 import { calculateProgress, formatProgressText } from "../../services/formatters";
 import { STEAM_API_DEFAULTS } from "../../constants/steam";
 
+// Uses the bare ProgressBar rather than ProgressBarWithInfo: the latter is wrapped in Steam's
+// Field row, which applies its own label column / indent and shifts the bar to the right.
 export const ProgressDisplay: VFC<ProgressDisplayProps> = memo(({
   unlocked,
   total,
   showPercentage = false
 }) => {
+  const progress = calculateProgress(unlocked, total);
+  const remaining = Math.max(0, (Number(total) || 0) - (Number(unlocked) || 0));
+
   return (
-    <div style={{ width: "100%" }}>
-      {/* ProgressBarWithInfo is a Field: "inline" (default) reserves a label column and shifts the bar right */}
-      <ProgressBarWithInfo
-        layout="below"
-        bottomSeparator="none"
-        nProgress={calculateProgress(unlocked, total)}
-        sOperationText={formatProgressText(unlocked, total, showPercentage)}
+    <div style={{ width: "100%", boxSizing: "border-box" }}>
+      <div style={{ fontSize: "13px", marginBottom: "6px" }}>
+        {formatProgressText(unlocked, total, showPercentage)}
+      </div>
+
+      <ProgressBar
+        nProgress={progress}
         nTransitionSec={STEAM_API_DEFAULTS.PROGRESS_TRANSITION_DURATION}
       />
 
@@ -27,8 +32,8 @@ export const ProgressDisplay: VFC<ProgressDisplayProps> = memo(({
         fontSize: "12px",
         marginTop: "4px"
       }}>
-        <span>{calculateProgress(unlocked, total)}% complete</span>
-        <span>{(Number(total) || 0) - (Number(unlocked) || 0)} remaining</span>
+        <span>{progress}% complete</span>
+        <span>{remaining} remaining</span>
       </div>
     </div>
   );
