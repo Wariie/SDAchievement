@@ -132,7 +132,6 @@ export interface LoadingSpinnerProps {
 
 // Settings related types
 export interface PluginSettings {
-  steam_api_key?: string;
   steam_user_id?: string;
   auto_refresh: boolean;
   refresh_interval: number;

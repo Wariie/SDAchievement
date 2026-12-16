@@ -6,7 +6,8 @@
   "scripts": {
     "build": "rollup -c",
     "watch": "rollup -c -w",
-    "test": "echo \"No tests yet\""
+    "test": "echo \"No tests yet\"",
+    "typecheck": "tsc --noEmit"
   },
   "repository": {
     "type": "git",
@@ -28,11 +29,12 @@
   },
   "homepage": "https://github.com/wariie/SDAchivement#readme",
   "devDependencies": {
-    "@decky/rollup": "^1.0.1",
+    "@decky/rollup": "^1.0.2",
     "@decky/ui": "^4.10.6",
+    "@types/node": "^20",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",
-    "@types/webpack": "^5.28.5",
+    "rollup": "^4.59.0",
     "typescript": "^5.6.2"
   },
   "dependencies": {
@@ -46,6 +48,17 @@
         "react",
         "react-dom"
       ]
+    },
+    "overrides": {
+      "cross-spawn@7": "^7.1.2",
+      "brace-expansion@1": "^1.1.22",
+      "brace-expansion@2": "^2.1.8",
+      "minimatch@3": "^3.1.5",
+      "minimatch@9": "^9.0.9",
+      "glob@10": "^10.5.0",
+      "picomatch@2": "^2.3.2",
+      "rollup@4": "^4.59.0"
     }
-  }
+  },
+  "packageManager": "pnpm@9.15.9"
 }

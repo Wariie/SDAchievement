@@ -1,11 +1,13 @@
 import aiohttp
 import asyncio
 import json
+import re
 import time
 import decky
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 import ssl
+import tempfile
 import sys
 import os
 
@@ -22,6 +24,14 @@ logger = decky.logger
 # Import constants
 from constants import CACHE_TTL, NETWORK, CONCURRENCY, MEMORY_LIMITS, DEFAULTS
 
+_KEY_PARAM_RE = re.compile(r"([?&]key=)[^&\s'\")]+", re.IGNORECASE)
+
+
+def redact_secrets(text: str) -> str:
+    """Mask the Steam API key in any string that may embed a request URL (e.g. aiohttp errors)."""
+    return _KEY_PARAM_RE.sub(r"\1***", str(text))
+
+
 def create_error_response(message: str) -> Dict[str, str]:
     """Create standardized error response"""
     return {"error": message}
@@ -34,7 +44,8 @@ class SteamAPI:
         self.api_key = api_key
         self.steam_id = steam_id
         self.session: Optional[aiohttp.ClientSession] = None
-        self.cache_dir = cache_dir or Path("/tmp/steam_cache")
+        # Fallback is a private (0700) temp dir rather than a predictable shared /tmp path
+        self.cache_dir = cache_dir or Path(tempfile.mkdtemp(prefix="sdachievement_cache_"))
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         
         self._request_semaphore = asyncio.Semaphore(CONCURRENCY["MAX_API_REQUESTS"])  # Rate limiting from constants
@@ -114,7 +125,8 @@ class SteamAPI:
                         logger.error(f"Steam API returned status {resp.status} for {url}")
                         return None
             except Exception as e:
-                logger.error(f"Steam API request failed: {url} -> {e}")
+                # aiohttp exceptions embed the full request URL, including ?key=<api key>
+                logger.error(f"Steam API request failed: {url} -> {redact_secrets(e)}")
                 return None
 
     async def close(self):

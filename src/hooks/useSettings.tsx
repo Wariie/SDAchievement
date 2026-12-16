@@ -57,7 +57,7 @@ export const useSettings = (): UseSettingsReturn => {
     try {
       const result = await loadSettings();
       if (result) {
-        setApiKeySet(!!result.steam_api_key);
+        setApiKeySet(!!result.api_key_set);
         setSteamUserIdState(result.steam_user_id || "");
         setAutoRefresh(result.auto_refresh ?? false);
         setRefreshInterval(result.refresh_interval ?? 60);
