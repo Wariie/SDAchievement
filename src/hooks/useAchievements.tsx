@@ -114,7 +114,8 @@ export const useAchievements = (): UseAchievementsReturn => {
     const pollForResult = async (maxAttempts: number = STEAM_API_DEFAULTS.PROGRESS_POLL_MAX_ATTEMPTS, delay: number = STEAM_API_DEFAULTS.PROGRESS_POLL_DELAY): Promise<void> => {
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
-          const result = await hybridAPI.getAchievementProgress(forceRefresh);
+          // Only the first request forces a recalculation; polls just pick up the result
+          const result = await hybridAPI.getAchievementProgress(forceRefresh && attempt === 1);
           
           if (result && !result.error) {
             setOverallProgress(result);
@@ -141,9 +142,9 @@ export const useAchievements = (): UseAchievementsReturn => {
               body: "Failed to fetch overall progress after multiple attempts",
               critical: true
             });
-          } else {
-            await new Promise(resolve => setTimeout(resolve, delay));
+            return;
           }
+          await new Promise(resolve => setTimeout(resolve, delay));
         }
       }
       

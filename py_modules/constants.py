@@ -10,7 +10,6 @@ LIMITS = {
 
 # Processing delays (seconds) - simplified
 DELAYS = {
-    "CLEANUP": 0.1,             # Session cleanup delay
     "RATE_LIMIT": 1.0,          # Rate limit delay (reduced from 1.5s)
 }
 
@@ -40,15 +39,11 @@ TIME_CONSTANTS = {
 # Cache TTL settings (seconds) - consistent naming with _TTL suffix
 CACHE_TTL = {
     "ACHIEVEMENT_TTL": TIME_CONSTANTS["FIVE_MINUTES"],      # 5 minutes - in-memory achievement data
-    "SCHEMA_TTL": TIME_CONSTANTS["ONE_HOUR"],               # 1 hour - schema data changes rarely  
+    "SCHEMA_TTL": TIME_CONSTANTS["ONE_HOUR"],               # 1 hour - schema data changes rarely
+    "OWNED_GAMES_TTL": TIME_CONSTANTS["FIVE_MINUTES"] * 2,  # 10 minutes - owned games list
     "APP_DETAILS_TTL": TIME_CONSTANTS["ONE_DAY"],           # 24 hours - app details from store
     "PROGRESS_FILE_TTL": TIME_CONSTANTS["ONE_DAY"],         # 24 hours - overall progress cache file
     "CACHE_FILE_MAX_AGE": TIME_CONSTANTS["ONE_WEEK"],       # 7 days - max age before cleanup
-}
-
-# Timeouts and fallbacks
-TIMEOUTS = {
-    "PROGRESS_CALCULATION": TIME_CONSTANTS["FIVE_MINUTES"],       # 5 minutes for large libraries
 }
 
 # Memory management and cache sizes - consistent naming with MAX_ prefix
@@ -63,5 +58,4 @@ DEFAULTS = {
     "AUTO_REFRESH": False,            # Default auto-refresh state
     "GAME_COUNT_TOLERANCE": 5,        # Game count processing tolerance
     "RESPONSE_TEXT_LIMIT": 500,       # Response text truncation limit
-    "CACHE_CLEANUP_FREQUENCY": 10,    # Cache cleanup check frequency
 }

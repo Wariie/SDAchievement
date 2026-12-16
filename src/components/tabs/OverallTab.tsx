@@ -49,19 +49,23 @@ const PerfectGameListItem: VFC<{ game: GameInfo }> = memo(({ game }) => {
 
 // Recently Played Game List Item Component
 const RecentlyPlayedGameListItem: VFC<{ game: GameInfo }> = ({ game }) => {
-  const { getBestImage } = useGameArtwork(game.app_id);
-  // Try the game icon first, then fall back to the game's artwork if it fails to load
-  const imageSources = [gameIconUrl(game.app_id, game.img_icon_url), getBestImage(game.header_image)]
+  // Game icon, then the Store header; local artwork is only requested from the backend if both fail
+  const baseSources = [gameIconUrl(game.app_id, game.img_icon_url), game.header_image]
     .filter((src, i, all): src is string => !!src && all.indexOf(src) === i);
   const [imageIndex, setImageIndex] = useState(0);
-  useEffect(() => setImageIndex(0), [imageSources.join("|")]);
+  useEffect(() => setImageIndex(0), [game.app_id]);
+  const needArtwork = imageIndex === baseSources.length;
+  const { artwork } = useGameArtwork(needArtwork ? game.app_id : null);
+  const imageSrc = needArtwork
+    ? artwork?.hero || artwork?.grid || artwork?.header || null
+    : baseSources[imageIndex];
 
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "12px", padding: "4px 0" }}>
-      {imageSources[imageIndex] ? (
+      {imageSrc ? (
         <img
-          key={imageSources[imageIndex]}
-          src={imageSources[imageIndex]}
+          key={imageSrc}
+          src={imageSrc}
           alt={game.name}
           style={{
             width: "32px",

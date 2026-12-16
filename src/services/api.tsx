@@ -1,6 +1,7 @@
 // services/api.ts
 import { callable } from "@decky/api";
 import {
+  GameArtwork,
   GameInfo,
   PluginSettings
 } from "../models";
@@ -8,14 +9,14 @@ import {
 // Python backend callable functions
 
 // Game Detection
-export const getCurrentGame = callable<[], GameInfo | null>("get_current_game");
+// app_id: running app reported by the Steam UI (optional hint; the backend probes otherwise)
+export const getCurrentGame = callable<[app_id?: number], GameInfo | null>("get_current_game");
 export const getAchievements = callable<[app_id: number], any>("get_achievements");
 export const getRecentAchievements = callable<[limit: number], any[]>("get_recent_achievements");
 export const getRecentlyPlayedGames = callable<[count: number], GameInfo[]>("get_recently_played_games");
 export const getInstalledGames = callable<[], GameInfo[]>("get_installed_games");
 export const getUserGames = callable<[], GameInfo[]>("get_user_games");
-export const getGameArtwork = callable<[app_id: number], Record<string, string | null>>("get_game_artwork");
-export const getSteamGridDBArtwork = callable<[app_id: number], Record<string, string | null>>("get_steamgriddb_artwork");
+export const getGameArtwork = callable<[app_id: number], GameArtwork>("get_game_artwork");
 
 // Settings Management  
 export const loadSettings = callable<[], PluginSettings>("load_settings");

@@ -1,4 +1,5 @@
 // services/hybridApi.tsx
+import { Router } from "@decky/ui";
 import { GameInfo, AchievementData, RecentAchievement, OverallProgress } from "../models";
 import * as pythonApi from "./api";
 import { steamClientAPI } from "../utils/steam_client";
@@ -11,7 +12,15 @@ export class HybridSteamAPI {
    * Get current game
    */
   async getCurrentGame(): Promise<GameInfo | null> {
-    return await pythonApi.getCurrentGame();
+    // The Steam UI knows the running app instantly; the backend only probes files/processes without it
+    let runningAppId: number | undefined;
+    try {
+      const appId = Number(Router.MainRunningApp?.appid);
+      runningAppId = Number.isInteger(appId) && appId > 0 ? appId : undefined;
+    } catch (error) {
+      logger.debug('Router.MainRunningApp unavailable:', error);
+    }
+    return await pythonApi.getCurrentGame(runningAppId);
   }
 
   /**
@@ -96,22 +105,8 @@ export class HybridSteamAPI {
     // Use Python backend (faster and more reliable)
     logger.info('Using Python backend for recent achievements');
     try {
-      const pythonResult = await pythonApi.getRecentAchievements(limit);
-
-      if (pythonResult?.length > 0) {
-        // Convert from Python format to RecentAchievement format
-        const mapped = pythonResult.map((achievement: any) => ({
-          game_name: achievement.game_name || 'Unknown Game',
-          game_id: achievement.game_id || achievement.app_id || 0,
-          achievement_name: achievement.achievement_name || achievement.display_name,
-          achievement_desc: achievement.achievement_desc || achievement.description,
-          unlock_time: achievement.unlock_time || 0,
-          icon: achievement.icon,
-          global_percent: achievement.global_percent || 0
-        }));
-
-        return mapped;
-      }
+      // The backend already returns RecentAchievement-shaped objects
+      return (await pythonApi.getRecentAchievements(limit)) ?? [];
     } catch (error) {
       logger.warn('Python backend getRecentAchievements failed:', error);
     }

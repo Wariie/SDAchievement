@@ -1,176 +1,111 @@
 """
 Game detection service
 """
+import asyncio
 import os
 import re
-import subprocess
 import decky
 from pathlib import Path
 from typing import Dict, Optional
 
+_APP_ID_RE = re.compile(r"AppId=(\d+)")
+_REGISTRY_RE = re.compile(r'"RunningAppID"\s+"(\d+)"')
+
+# /dev/shm paths are read-only files written by Steam itself
+_SHM_FILES = ("/dev/shm/SteamOverlayAppId", "/dev/shm/SteamAppId", "/dev/shm/steam_appid.txt")  # nosec B108
+
+
+def _positive_int(value) -> Optional[int]:
+    try:
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
 
 class GameDetectorService:
-    """Handles game detection and Steam user identification"""
-    
-    def __init__(self):
-        pass
-    
-    async def get_current_game(self, test_app_id: Optional[int], api) -> Dict:
-        """Get currently running game"""
+    """Detects the running Steam game"""
+
+    async def get_current_game(self, test_app_id: Optional[int], api, hint_app_id: Optional[int] = None) -> Dict:
+        """Get the currently running game.
+
+        hint_app_id is the running app reported by the Steam UI (frontend); it skips the
+        file/process probing, which is only a fallback.
+        """
         try:
-            # Check for test mode
             if test_app_id:
-                decky.logger.warning(f"TEST MODE: Using test game ID {test_app_id}")
-                game_info = await self.get_game_info(test_app_id, api)
-                return {
-                    "app_id": test_app_id,
-                    "name": f"[TEST] {game_info.get('name', f'App {test_app_id}')}",
-                    "is_running": True,
-                    "has_achievements": game_info.get("has_achievements", False),
-                    "total_achievements": game_info.get("total_achievements", 0),
-                    "header_image": game_info.get("header_image", "")
-                }
-            
-            # Get the current app ID from Steam
-            app_result = await self._get_running_app_id()
-            
-            if app_result and not app_result.get("error"):
-                app_id = app_result["app_id"]
-                decky.logger.info(f"Detected running app ID: {app_id} (source: {app_result.get('source', 'unknown')})")
-            else:
-                app_id = None
-                error_msg = app_result.get("error", "Unknown error") if app_result else "No response"
-                decky.logger.info(f"No running app detected: {error_msg}")
-            
-            if app_id and app_id != 0:
-                game_info = await self.get_game_info(app_id, api)
-                result = {
-                    "app_id": app_id,
-                    "name": game_info.get("name", f"App {app_id}"),
-                    "is_running": True,
-                    "has_achievements": game_info.get("has_achievements", False),
-                    "total_achievements": game_info.get("total_achievements", 0),
-                    "header_image": game_info.get("header_image", "")
-                }
-                decky.logger.info(f"Current game: {result['name']} (ID: {app_id})")
-                return result
-            
-            decky.logger.info("No game currently running")
-            return {"error": "No game currently running"}
-            
+                info = await self._get_game_info(test_app_id, api)
+                return self._game_dict(test_app_id, info, prefix="[TEST] ")
+
+            app_id = hint_app_id or await asyncio.get_running_loop().run_in_executor(None, self._detect_running_app_id)
+            if not app_id:
+                return {"error": "No game currently running"}
+
+            info = await self._get_game_info(app_id, api)
+            return self._game_dict(app_id, info)
         except Exception as e:
             decky.logger.error(f"Failed to get current game: {e}")
-            return {"error": f"Failed to get current game: {str(e)}"}
-    
-    async def get_game_info(self, app_id: int, api) -> Dict:
-        """Get game information from Steam Store API"""
-        if not api:
-            return {
-                "app_id": app_id,
-                "name": f"App {app_id}",
-                "has_achievements": False,
-                "total_achievements": 0
-            }
-        
-        try:
-            return await api.get_app_details(app_id)
-        except Exception as e:
-            decky.logger.error(f"Failed to get game info for {app_id}: {e}")
-            return {
-                "app_id": app_id,
-                "name": f"App {app_id}",
-                "has_achievements": False,
-                "total_achievements": 0
-            }
-    
-    async def _get_running_app_id(self) -> Dict:
-        """Get the currently running Steam app ID"""
-        try:
-            decky.logger.info("Detecting running Steam app...")
-            
-            # Method 1: Check environment variable
-            app_id = os.environ.get('SteamAppId')
-            if app_id and app_id != "0":
-                decky.logger.info(f"Found app ID from environment: {app_id}")
-                return {"app_id": int(app_id), "source": "environment"}
-            
-            # Method 2: Check overlay file
-            # /dev/shm paths below are read-only files written by Steam itself
-            overlay_file = Path("/dev/shm/SteamOverlayAppId")  # nosec B108
-            if overlay_file.exists():
-                try:
-                    with open(overlay_file, 'r') as f:
-                        app_id = f.read().strip()
-                        if app_id and app_id != "0":
-                            decky.logger.info(f"Found app ID from overlay: {app_id}")
-                            return {"app_id": int(app_id), "source": "overlay"}
-                except Exception as e:
-                    decky.logger.warning(f"Failed to read overlay file: {e}")
-            
-            # Method 3: Check other /dev/shm files
-            for shm_file in ["/dev/shm/SteamAppId", "/dev/shm/steam_appid.txt"]:  # nosec B108
-                try:
-                    shm_path = Path(shm_file)
-                    if shm_path.exists():
-                        with open(shm_path, 'r') as f:
-                            app_id = f.read().strip()
-                            if app_id and app_id != "0":
-                                decky.logger.info(f"Found app ID from {shm_file}: {app_id}")
-                                return {"app_id": int(app_id), "source": f"shm_{shm_file.split('/')[-1]}"}
-                except Exception as e:
-                    decky.logger.debug(f"Could not read {shm_file}: {e}")
-            
-            # Method 4: Check process list
+            return {"error": f"Failed to get current game: {e}"}
+
+    @staticmethod
+    def _game_dict(app_id: int, info: Dict, prefix: str = "") -> Dict:
+        return {
+            "app_id": app_id,
+            "name": f"{prefix}{info.get('name') or f'App {app_id}'}",
+            "is_running": True,
+            "has_achievements": info.get("has_achievements", False),
+            "total_achievements": info.get("total_achievements", 0),
+            "header_image": info.get("header_image", "")
+        }
+
+    @staticmethod
+    async def _get_game_info(app_id: int, api) -> Dict:
+        if api:
             try:
-                result = subprocess.run(['pgrep', '-f', 'reaper.*AppId='], 
-                                      capture_output=True, text=True, timeout=5)
-                if result.stdout:
-                    for pid in result.stdout.strip().split('\n'):
-                        if pid:
-                            try:
-                                cmdline_result = subprocess.run(
-                                    ['cat', f'/proc/{pid}/cmdline'],
-                                    capture_output=True, text=True, timeout=2
-                                )
-                                if cmdline_result.stdout:
-                                    match = re.search(r'AppId=(\d+)', cmdline_result.stdout)
-                                    if match:
-                                        app_id = match.group(1)
-                                        if app_id != "0":
-                                            decky.logger.info(f"Found app ID from process: {app_id}")
-                                            return {"app_id": int(app_id), "source": "process"}
-                            except:
-                                continue
+                return await api.get_app_details(app_id)
             except Exception as e:
-                decky.logger.debug(f"Process check failed: {e}")
-            
-            # Method 5: Check registry file
-            registry_paths = [
-                Path(decky.DECKY_USER_HOME) / ".steam/registry.vdf",
-                Path(decky.DECKY_USER_HOME) / ".local/share/Steam/registry.vdf",
-                Path("/home/deck/.steam/registry.vdf"),
-                Path("/home/deck/.local/share/Steam/registry.vdf")
-            ]
-            
-            for registry_file in registry_paths:
-                if registry_file.exists():
-                    try:
-                        with open(registry_file, 'r', encoding='utf-8', errors='ignore') as f:
-                            content = f.read()
-                            match = re.search(r'"RunningAppID"\s+"(\d+)"', content)
-                            if match:
-                                app_id = match.group(1)
-                                if app_id != "0":
-                                    decky.logger.info(f"Found app ID from registry: {app_id}")
-                                    return {"app_id": int(app_id), "source": "registry"}
-                    except Exception as e:
-                        decky.logger.debug(f"Failed to read registry: {e}")
-            
-            decky.logger.info("No running Steam game detected")
-            return {"error": "No running Steam game detected"}
-            
-        except Exception as e:
-            decky.logger.error(f"Failed to get running app ID: {e}")
-            return {"error": f"Failed to get running app ID: {str(e)}"}
-    
-    
+                decky.logger.error(f"Failed to get game info for {app_id}: {e}")
+        return {}
+
+    @staticmethod
+    def _detect_running_app_id() -> Optional[int]:
+        """Blocking probe (run in an executor): env, Steam's /dev/shm files, reaper processes, registry.vdf"""
+        app_id = _positive_int(os.environ.get("SteamAppId"))
+        if app_id:
+            return app_id
+
+        for shm_file in _SHM_FILES:
+            try:
+                app_id = _positive_int(Path(shm_file).read_text())
+                if app_id:
+                    return app_id
+            except OSError:
+                continue
+
+        # Steam launches games through `reaper ... AppId=<id>`
+        try:
+            for proc in Path("/proc").iterdir():
+                if not proc.name.isdigit():
+                    continue
+                try:
+                    cmdline = (proc / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="ignore")
+                except OSError:
+                    continue
+                if "reaper" in cmdline:
+                    match = _APP_ID_RE.search(cmdline)
+                    app_id = _positive_int(match.group(1)) if match else None
+                    if app_id:
+                        return app_id
+        except OSError:
+            pass
+
+        home = Path(decky.DECKY_USER_HOME)
+        for registry_file in (home / ".steam/registry.vdf", home / ".local/share/Steam/registry.vdf"):
+            try:
+                match = _REGISTRY_RE.search(registry_file.read_text(encoding="utf-8", errors="ignore"))
+                app_id = _positive_int(match.group(1)) if match else None
+                if app_id:
+                    return app_id
+            except OSError:
+                continue
+        return None
