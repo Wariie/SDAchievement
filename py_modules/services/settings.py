@@ -2,6 +2,7 @@
 Settings management service
 """
 import json
+import os
 import asyncio
 import decky
 from pathlib import Path
@@ -58,8 +59,14 @@ class SettingsService:
             content = json.dumps(settings, indent=2)
             
             def write_file():
-                with open(self.settings_file, 'w') as f:
+                # Settings hold the Steam API key: create/keep the file owner-only (0600)
+                fd = os.open(self.settings_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, 'w') as f:
                     f.write(content)
+                try:
+                    os.chmod(self.settings_file, 0o600)
+                except OSError:
+                    pass
             
             await loop.run_in_executor(None, write_file)
             

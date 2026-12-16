@@ -21,6 +21,23 @@ from services.steamgriddb import steamgriddb_service
 from steam_api import SteamAPI
 
 
+def _validate_app_id(app_id) -> Optional[int]:
+    """Coerce a frontend-supplied app ID to a positive int, or None if invalid.
+
+    App IDs are interpolated into file names (cache files, grid artwork), so anything
+    that is not a plain positive integer is rejected to prevent path traversal.
+    """
+    if app_id is None or isinstance(app_id, bool):
+        return None
+    try:
+        value = int(app_id)
+    except (TypeError, ValueError):
+        return None
+    if value <= 0 or str(app_id).strip() != str(value):
+        return None
+    return value
+
+
 class Plugin:
     """
     Main plugin class for Steam Achievement Tracker
@@ -131,8 +148,8 @@ class Plugin:
         refresh_interval = self.settings_service.settings.get('refresh_interval', DEFAULTS["REFRESH_INTERVAL"]) if self.settings_service.settings else DEFAULTS["REFRESH_INTERVAL"]
         auto_refresh = self.settings_service.settings.get('auto_refresh', DEFAULTS["AUTO_REFRESH"]) if self.settings_service.settings else DEFAULTS["AUTO_REFRESH"]
         
+        # The raw API key is never sent back to the frontend; it only needs to know whether one is set
         return {
-            "steam_api_key": self.settings_service.api_key or "",
             "steam_user_id": self.settings_service.user_id or "",
             "test_app_id": self.settings_service.test_app_id,
             "api_key_set": bool(self.settings_service.api_key),
@@ -228,7 +245,11 @@ class Plugin:
     
     async def set_tracked_game(self, app_id: int, name: str) -> bool:
         """Set tracked game"""
-        return await self.settings_service.set_tracked_game(app_id, name)
+        app_id = _validate_app_id(app_id)
+        if app_id is None:
+            decky.logger.warning("Rejected set_tracked_game with invalid app_id")
+            return False
+        return await self.settings_service.set_tracked_game(app_id, str(name)[:256])
 
     async def clear_tracked_game(self) -> bool:
         """Clear tracked game"""
@@ -275,6 +296,10 @@ class Plugin:
     
     async def set_test_game(self, app_id: int) -> bool:
         """Set test game ID"""
+        app_id = _validate_app_id(app_id)
+        if app_id is None:
+            decky.logger.warning("Rejected set_test_game with invalid app_id")
+            return False
         success = await self.settings_service.set_test_game(app_id)
         if success:
             self.test_app_id = app_id
@@ -308,6 +333,9 @@ class Plugin:
     
     async def get_game_artwork(self, app_id: int) -> Dict:
         """Get game artwork paths (grid, hero, logo, icon) with SteamGridDB fallback"""
+        app_id = _validate_app_id(app_id)
+        if app_id is None:
+            return {"grid": None, "hero": None, "logo": None, "icon": None}
         try:
             # First try local Steam artwork
             artwork = self.steam_scanner.get_game_artwork(app_id)
@@ -344,6 +372,9 @@ class Plugin:
     
     async def get_steamgriddb_artwork(self, app_id: int) -> Dict:
         """Get artwork directly from SteamGridDB (uses existing plugin settings if available)"""
+        app_id = _validate_app_id(app_id)
+        if app_id is None:
+            return {"hero": None, "grid": None, "grid_small": None}
         try:
             return steamgriddb_service.get_user_custom_artwork(app_id, as_data_urls=True)
         except Exception as e:
@@ -362,7 +393,10 @@ class Plugin:
             if not game:
                 return {"error": "No game running"}
             app_id = game["app_id"]
-        
+
+        app_id = _validate_app_id(app_id)
+        if app_id is None:
+            return {"error": "Invalid app ID"}
         return await self.achievement_service.get_achievements(app_id)
     
     async def get_recent_achievements(self, limit: int = 10) -> List[Dict]:
@@ -486,6 +520,11 @@ class Plugin:
     
     async def refresh_cache(self, app_id: int = None) -> bool:
         """Refresh cache"""
+        if app_id is not None:
+            app_id = _validate_app_id(app_id)
+            if app_id is None:
+                decky.logger.warning("Rejected refresh_cache with invalid app_id")
+                return False
         # Clear main cache service files
         cache_success = await self.cache_service.clear_cache(app_id)
         

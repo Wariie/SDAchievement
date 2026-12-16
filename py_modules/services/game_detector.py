@@ -95,7 +95,8 @@ class GameDetectorService:
                 return {"app_id": int(app_id), "source": "environment"}
             
             # Method 2: Check overlay file
-            overlay_file = Path("/dev/shm/SteamOverlayAppId")
+            # /dev/shm paths below are read-only files written by Steam itself
+            overlay_file = Path("/dev/shm/SteamOverlayAppId")  # nosec B108
             if overlay_file.exists():
                 try:
                     with open(overlay_file, 'r') as f:
@@ -107,7 +108,7 @@ class GameDetectorService:
                     decky.logger.warning(f"Failed to read overlay file: {e}")
             
             # Method 3: Check other /dev/shm files
-            for shm_file in ["/dev/shm/SteamAppId", "/dev/shm/steam_appid.txt"]:
+            for shm_file in ["/dev/shm/SteamAppId", "/dev/shm/steam_appid.txt"]:  # nosec B108
                 try:
                     shm_path = Path(shm_file)
                     if shm_path.exists():
