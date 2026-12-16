@@ -43,17 +43,17 @@ A Decky Loader plugin that tracks your Steam game progress and achievements dire
 ### 🎮 Current Game Tab
 See the currently running game, unlocked achievements, and progress.
 
-![Current Game Tab](docs/screenshots/current-game.jpg)
+![Current Game Tab](assets/current-game.jpg)
 
 ### 📅 Recent Achievements
 View your most recently unlocked achievements across all games.
 
-![Recent Achievements](docs/screenshots/recent.jpg)
+![Recent Achievements](assets/recent.jpg)
 
 ### 📊 Overall Progress
 Track your global statistics and perfect games.
 
-![Overall Progress](docs/screenshots/overall.jpg)
+![Overall Progress](assets/overall.jpg)
 
 ---
 
