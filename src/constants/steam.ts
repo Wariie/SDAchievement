@@ -25,6 +25,15 @@ export const achievementIconUrl = (url?: string | null): string | undefined => {
 };
 
 /**
+ * Small game icon from its icon hash (GetOwnedGames / GetRecentlyPlayedGames img_icon_url).
+ * The legacy media.steampowered.com host 404s for newer games; community_assets serves all.
+ */
+export const gameIconUrl = (appId: number, iconHash?: string | null): string | undefined =>
+  iconHash && /^[0-9a-f]+$/i.test(iconHash)
+    ? `https://shared.akamai.steamstatic.com/community_assets/images/apps/${appId}/${iconHash}.jpg`
+    : undefined;
+
+/**
  * Default limits and counts for Steam API calls
  */
 export const STEAM_API_DEFAULTS = {

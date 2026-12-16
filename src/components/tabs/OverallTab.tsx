@@ -1,5 +1,5 @@
 // components/tabs/OverallTab.tsx
-import { VFC, memo } from "react";
+import { VFC, memo, useState, useEffect } from "react";
 import { PanelSection, PanelSectionRow, ButtonItem, Focusable, showModal, ConfirmModal } from "@decky/ui";
 import { FaChartLine, FaSync, FaTrophy } from "../../utils/icons";
 import { OverallProgress, GameInfo } from "../../models";
@@ -9,6 +9,7 @@ import { GameImage } from "../common/GameImage";
 import { getMilestoneInfo, formatPlaytime } from "../../services/formatters";
 import { useGameArtwork } from "../../hooks/useGameArtwork";
 import { modalStyles } from "../../utils/modalStyles";
+import { gameIconUrl } from "../../constants/steam";
 
 interface OverallTabProps {
   overallProgress: OverallProgress | null;
@@ -49,12 +50,18 @@ const PerfectGameListItem: VFC<{ game: GameInfo }> = memo(({ game }) => {
 // Recently Played Game List Item Component
 const RecentlyPlayedGameListItem: VFC<{ game: GameInfo }> = ({ game }) => {
   const { getBestImage } = useGameArtwork(game.app_id);
+  // Try the game icon first, then fall back to the game's artwork if it fails to load
+  const imageSources = [gameIconUrl(game.app_id, game.img_icon_url), getBestImage(game.header_image)]
+    .filter((src, i, all): src is string => !!src && all.indexOf(src) === i);
+  const [imageIndex, setImageIndex] = useState(0);
+  useEffect(() => setImageIndex(0), [imageSources.join("|")]);
 
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "12px", padding: "4px 0" }}>
-      {game.img_icon_url ? (
+      {imageSources[imageIndex] ? (
         <img
-          src={`https://media.steampowered.com/steamcommunity/public/images/apps/${game.app_id}/${game.img_icon_url}.jpg`}
+          key={imageSources[imageIndex]}
+          src={imageSources[imageIndex]}
           alt={game.name}
           style={{
             width: "32px",
@@ -63,24 +70,7 @@ const RecentlyPlayedGameListItem: VFC<{ game: GameInfo }> = ({ game }) => {
             borderRadius: "4px",
             flexShrink: 0
           }}
-          onError={(e) => {
-            e.currentTarget.style.display = "none";
-          }}
-        />
-      ) : getBestImage(game.header_image) ? (
-        <img
-          src={getBestImage(game.header_image)!}
-          alt={game.name}
-          style={{
-            width: "32px",
-            height: "32px",
-            objectFit: "cover",
-            borderRadius: "4px",
-            flexShrink: 0
-          }}
-          onError={(e) => {
-            e.currentTarget.style.display = "none";
-          }}
+          onError={() => setImageIndex((i) => i + 1)}
         />
       ) : (
         <div style={{ width: "32px", height: "32px", backgroundColor: "#333", borderRadius: "4px", flexShrink: 0 }} />
