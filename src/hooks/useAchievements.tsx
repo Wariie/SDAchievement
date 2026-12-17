@@ -8,6 +8,7 @@ import {
   GameInfo
 } from "../models";
 import { hybridAPI } from "../services/hybridApi";
+import { getProgressStatus } from "../services/api";
 import { STEAM_API_DEFAULTS } from "../constants/steam";
 import { logger } from "../utils/logger";
 
@@ -156,9 +157,22 @@ export const useAchievements = (): UseAchievementsReturn => {
       });
     };
     
+    // A full calculation runs inside the request above; show how far it got while waiting
+    const counter = setInterval(async () => {
+      try {
+        const status = await getProgressStatus();
+        if (status?.running && status.total > 0) {
+          setLoadingMessage(`Calculating progress... ${status.done} / ${status.total} games`);
+        }
+      } catch {
+        // counter is cosmetic
+      }
+    }, 1000);
+
     try {
       await pollForResult();
     } finally {
+      clearInterval(counter);
       setIsLoading(false);
       setLoadingMessage("");
     }

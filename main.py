@@ -14,7 +14,7 @@ from services.game_detector import GameDetectorService
 from services.achievement import AchievementService
 from services.cache import FileCacheService
 from services.steam_scanner import SteamScannerService
-from steam_api import SteamAPI
+from steam_api import SteamAPI, STEAM_LANGUAGES
 
 
 def _validate_app_id(app_id) -> Optional[int]:
@@ -64,6 +64,8 @@ class Plugin:
         # Created once an API key and user ID are configured
         self.api: Optional[SteamAPI] = None
         self.achievement_service: Optional[AchievementService] = None
+        # Steam client language, reported by the frontend (kept across API re-creation)
+        self.language = "english"
 
     async def _main(self):
         """Initialize the plugin"""
@@ -118,6 +120,7 @@ class Plugin:
         user_id = self.settings_service.user_id
         if api_key and user_id:
             self.api = SteamAPI(api_key, user_id, self.cache_dir)
+            self.api.set_language(self.language)
             self.achievement_service = AchievementService(self.api, self.cache_service)
             decky.logger.info("API and achievement service initialized")
         else:
@@ -155,6 +158,36 @@ class Plugin:
         except Exception as e:
             decky.logger.error(f"Failed to reload settings: {e}")
             return {"error": str(e)}
+
+    async def set_language(self, language: str) -> bool:
+        """Language for achievement names/descriptions (Steam language name, e.g. "french")"""
+        language = str(language or "").strip().lower()
+        if language not in STEAM_LANGUAGES:
+            decky.logger.info(f"Unsupported language {language!r}, keeping {self.language}")
+            return False
+        self.language = language
+        if self.api:
+            self.api.set_language(language)
+        return True
+
+    async def validate_api_key(self, api_key: str) -> Dict:
+        """Check a key with the Steam API before it is saved (see SteamAPI.check_key for statuses)"""
+        api_key = str(api_key or "").strip()
+        user_id = self.settings_service.user_id
+        if not user_id:
+            # The key can't be checked without a Steam ID; saving it is still allowed
+            return {"status": "unreachable", "message": "Steam user ID not detected yet - key not verified"}
+        probe = SteamAPI(api_key, user_id, self.cache_dir)
+        try:
+            return await probe.check_key()
+        finally:
+            await probe.close()
+
+    async def check_api_status(self) -> Dict:
+        """Check the configured key and profile privacy (Troubleshooting diagnostics)"""
+        if not self.api:
+            return {"status": "invalid", "message": "API key or Steam user ID not configured"}
+        return await self.api.check_key()
 
     async def set_auto_refresh(self, enabled: bool) -> bool:
         return await self.settings_service.update(auto_refresh=bool(enabled))
@@ -272,6 +305,12 @@ class Plugin:
         if not self.achievement_service:
             return {"error": "Achievement service not initialized - API key or user ID missing", **EMPTY_PROGRESS}
         return await self.achievement_service.get_achievement_progress(force_refresh)
+
+    async def get_progress_status(self) -> Dict:
+        """Live counter of a running overall progress calculation"""
+        if not self.achievement_service:
+            return {"running": False, "done": 0, "total": 0}
+        return dict(self.achievement_service.progress_status)
 
     async def get_recently_played_games(self, count: int = 20) -> List[Dict]:
         if not self.achievement_service:

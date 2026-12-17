@@ -15,6 +15,7 @@ interface OverallTabProps {
   overallProgress: OverallProgress | null;
   recentlyPlayedGames: GameInfo[];
   isLoading: boolean;
+  loadingMessage?: string;
   onFetchRecentlyPlayed: () => Promise<void>;
   onGameClick?: (gameId: number) => void;
 }
@@ -423,6 +424,7 @@ export const OverallTab: VFC<OverallTabProps> = ({
   overallProgress,
   recentlyPlayedGames,
   isLoading,
+  loadingMessage,
   onFetchRecentlyPlayed
 }) => {
   const getCompletionStats = () => {
@@ -613,7 +615,7 @@ export const OverallTab: VFC<OverallTabProps> = ({
             <div style={{ opacity: 0.6, textAlign: "center", padding: "20px" }}>
               {isLoading ? (
                 <LoadingSpinner
-                  message="Calculating overall progress..."
+                  message={loadingMessage || "Calculating overall progress..."}
                   size="large"
                 />
               ) : (

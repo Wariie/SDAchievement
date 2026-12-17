@@ -19,6 +19,8 @@ class AchievementService:
         self._progress_lock = asyncio.Lock()  # Only one overall progress calculation at a time
         self._last_progress: Optional[Dict] = None
         self._last_progress_time = 0.0
+        # Live counter of a running calculation, polled by the UI
+        self.progress_status = {"running": False, "done": 0, "total": 0}
 
     async def get_achievements(self, app_id: int) -> Dict:
         """Get achievements for a specific game"""
@@ -139,6 +141,12 @@ class AchievementService:
         return result
 
     async def _calculate_progress(self) -> Dict:
+        try:
+            return await self._run_progress_calculation()
+        finally:
+            self.progress_status["running"] = False
+
+    async def _run_progress_calculation(self) -> Dict:
         decky.logger.info("Calculating fresh overall achievement progress")
         start_time = time.time()
 
@@ -150,6 +158,7 @@ class AchievementService:
         # Games without community stats have no achievements - skip them to save API calls
         games_with_stats = [game for game in games if game.get("has_community_visible_stats")]
         decky.logger.info(f"Processing {len(games_with_stats)} of {len(games)} games")
+        self.progress_status = {"running": True, "done": 0, "total": len(games_with_stats)}
 
         semaphore = asyncio.Semaphore(CONCURRENCY["MAX_GAMES"])
 
@@ -165,7 +174,16 @@ class AchievementService:
             # Network / rate limit failures; "no achievement support" style errors are final
             return "Failed to fetch" in counts.get("error", "")
 
-        results = list(await asyncio.gather(*(fetch_counts(game) for game in games_with_stats)))
+        async def fetch_counted(game: Dict) -> Dict:
+            result = await fetch_counts(game)
+            self.progress_status["done"] += 1
+            return result
+
+        results = list(await asyncio.gather(*(fetch_counted(game) for game in games_with_stats)))
+
+        private = next((r for r in results if r.get("private")), None)
+        if private:
+            return {"error": private["error"]}
 
         # Retry transient failures one at a time so rate-limited games aren't silently dropped
         still_failed = 0

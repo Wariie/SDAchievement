@@ -6,6 +6,37 @@ import { steamClientAPI } from "../utils/steam_client";
 import { STEAM_API_DEFAULTS } from "../constants/steam";
 import { logger } from "../utils/logger";
 
+const CLIENT_TIMEOUT_MS = 3000;
+
+const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T | null> =>
+  Promise.race([
+    promise.catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))
+  ]);
+
+/** Backend data with the Steam client's (up to date) unlock state applied */
+export const mergeClientUnlocks = (backend: AchievementData, client: AchievementData): AchievementData => {
+  const clientById = new Map(client.achievements.map((a) => [a.api_name, a]));
+  const achievements = backend.achievements.map((a) => {
+    const fromClient = clientById.get(a.api_name);
+    if (!fromClient) return a;
+    return {
+      ...a,
+      unlocked: fromClient.unlocked,
+      unlock_time: fromClient.unlocked ? (fromClient.unlock_time || a.unlock_time) : null
+    };
+  });
+  const unlocked = achievements.filter((a) => a.unlocked).length;
+  const total = achievements.length;
+  return {
+    ...backend,
+    achievements,
+    unlocked,
+    total,
+    percentage: total > 0 ? Math.round((unlocked / total) * 10000) / 100 : 0
+  };
+};
+
 export class HybridSteamAPI {
 
   /**
@@ -24,7 +55,10 @@ export class HybridSteamAPI {
   }
 
   /**
-   * Get achievements - Use Python backend for consistent data with global percentages
+   * Get achievements. The backend (Steam Web API) and the Steam client are asked in parallel:
+   * the Web API reports unlocks 5-15 minutes late, the client knows them immediately, so the
+   * client's unlock state wins while the backend supplies icons, global % and hidden flags.
+   * Without backend data (no API key, private profile, offline) the client data is used alone.
    */
   async getAchievements(appId?: number): Promise<AchievementData> {
     const targetAppId = appId || (await this.getCurrentGame())?.app_id;
@@ -33,28 +67,22 @@ export class HybridSteamAPI {
       return { error: "No game running and no app ID provided" } as AchievementData;
     }
 
-    // Use Python backend which includes global percentage data
-    try {
-      const result = await pythonApi.getAchievements(targetAppId);
-      if (result && !result.error) {
-        return result;
-      }
-    } catch (error) {
-      logger.warn('Python backend getAchievements failed:', error);
-    }
+    const [backend, client] = await Promise.all([
+      pythonApi.getAchievements(targetAppId).catch((error: unknown) => {
+        logger.warn('Python backend getAchievements failed:', error);
+        return null;
+      }) as Promise<AchievementData | null>,
+      withTimeout(steamClientAPI.getMyAchievementsForApp(targetAppId), CLIENT_TIMEOUT_MS)
+    ]);
 
-    // Fallback to Steam client if backend fails
-    try {
-      const steamResult = await steamClientAPI.getMyAchievementsForApp(targetAppId);
-      if (steamResult) {
-        return steamResult;
-      }
-    } catch (error) {
-      logger.warn('SteamClient getMyAchievementsForApp failed:', error);
+    if (backend && !backend.error) {
+      return client ? mergeClientUnlocks(backend, client) : backend;
     }
-
-    // No data available
-    return { error: "Achievement data not available" } as AchievementData;
+    if (client) {
+      return client;
+    }
+    // Keep the backend's explanation (e.g. private profile) when there is one
+    return backend?.error ? backend : { error: "Achievement data not available" } as AchievementData;
   }
 
   /**

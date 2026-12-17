@@ -9,6 +9,7 @@ import {
 import { toaster } from "@decky/api";
 import { IconButton } from "../common/IconButton";
 import { hybridAPI } from "../../services/hybridApi";
+import { checkApiStatus } from "../../services/api";
 import { UseSettingsReturn } from "../../hooks/useSettings";
 import { FaBug, FaCheck, FaExclamationTriangle, FaInfoCircle, FaKey, FaSync, FaTimes, FaTrash } from "../../utils/icons";
 
@@ -53,6 +54,17 @@ export const TroubleshootingModal: VFC<TroubleshootingModalProps> = ({
       icon: FaInfoCircle
     });
 
+    // Real check: one Steam request with the saved key (also detects private game details)
+    if (settings.apiKeySet) {
+      const check = await checkApiStatus().catch(() => null);
+      const outcome = {
+        valid: { status: "pass" as const, message: `Steam API responding - ${check?.game_count ?? 0} games visible` },
+        private: { status: "fail" as const, message: check?.message || "Game details are private" },
+        invalid: { status: "fail" as const, message: check?.message || "Steam rejected the API key" },
+        unreachable: { status: "warning" as const, message: check?.message || "Could not reach the Steam API" }
+      }[check?.status ?? "unreachable"];
+      results.push({ name: "Steam API Access", ...outcome, icon: FaKey });
+    }
 
     setDiagnostics(results);
     setIsRunningDiagnostics(false);
