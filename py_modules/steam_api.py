@@ -43,6 +43,20 @@ def achievement_icon_url(app_id: int, value: str) -> str:
     return f"{ACHIEVEMENT_ICON_BASE}/{int(app_id)}/{file_name}"
 
 
+# Steam client language names accepted by the Web API `l` / `language` parameters
+STEAM_LANGUAGES = {
+    "arabic", "brazilian", "bulgarian", "czech", "danish", "dutch", "english", "finnish", "french",
+    "german", "greek", "hungarian", "indonesian", "italian", "japanese", "koreana", "latam",
+    "norwegian", "polish", "portuguese", "romanian", "russian", "schinese", "spanish", "swedish",
+    "tchinese", "thai", "turkish", "ukrainian", "vietnamese",
+}
+
+PRIVATE_PROFILE_ERROR = (
+    "Your Steam game details are private. In Steam, go to Profile > Edit Profile > "
+    "Privacy Settings and set 'Game details' to Public."
+)
+
+
 def _to_percent(value) -> Optional[float]:
     try:
         return float(value) if value is not None else None
@@ -57,6 +71,7 @@ class SteamAPI:
     def __init__(self, api_key: Optional[str] = None, steam_id: Optional[str] = None, cache_dir: Optional[Path] = None):
         self.api_key = api_key
         self.steam_id = steam_id
+        self.language = "english"
         self.session: Optional[aiohttp.ClientSession] = None
         # Fallback is a private (0700) temp dir rather than a predictable shared /tmp path
         self.cache_dir = cache_dir or Path(tempfile.mkdtemp(prefix="sdachievement_cache_"))
@@ -113,6 +128,14 @@ class SteamAPI:
                         logger.warning(f"Rate limited (status 429) for {url}")
                     elif resp.status == 403:
                         logger.warning(f"Access denied (status 403) for {url} - check API key and profile privacy")
+                        # Player endpoints explain a private profile in the body
+                        # ({"playerstats": {"success": false, "error": "Profile is not public"}})
+                        try:
+                            body = await resp.json(content_type=None)
+                        except Exception:
+                            body = None
+                        if isinstance(body, dict) and "playerstats" in body:
+                            return body
                     elif resp.status == 400:
                         response_text = await resp.text()
                         safe_params = {k: ("***" if k == "key" else v) for k, v in params.items()}
@@ -144,6 +167,43 @@ class SteamAPI:
         for cache_file in self.cache_dir.glob("game_*.json"):
             if cache_file.stat().st_mtime < cutoff_time:
                 cache_file.unlink()
+
+    def set_language(self, language: str) -> bool:
+        """Use a Steam language (e.g. "french") for achievement names and descriptions"""
+        language = str(language or "").strip().lower()
+        if language not in STEAM_LANGUAGES:
+            return False
+        if language != self.language:
+            self.language = language
+            # Cached texts are in the previous language
+            self.achievement_cache.clear()
+            self.schema_cache.clear()
+        return True
+
+    async def check_key(self) -> Dict[str, Any]:
+        """Check the configured key against the Steam API.
+
+        status: "valid", "invalid" (key rejected), "private" (key works, game details private)
+        or "unreachable" (network / Steam error: the key could not be checked).
+        """
+        if not self.api_key or not self.steam_id:
+            return {"status": "invalid", "message": "Missing API key or Steam user ID"}
+        await self._ensure_session()
+        try:
+            async with self.session.get(
+                f"{self.BASE_URL}/IPlayerService/GetOwnedGames/v1/",
+                params={"key": self.api_key, "steamid": self.steam_id, "include_played_free_games": "1"},
+            ) as resp:
+                if resp.status in (401, 403):
+                    return {"status": "invalid", "message": "Steam rejected this API key"}
+                if resp.status != 200:
+                    return {"status": "unreachable", "message": f"Steam API returned status {resp.status}"}
+                response = (await resp.json(content_type=None) or {}).get("response") or {}
+        except Exception as e:
+            return {"status": "unreachable", "message": f"Could not reach the Steam API: {redact_secrets(e)}"}
+        if "game_count" not in response:
+            return {"status": "private", "message": PRIVATE_PROFILE_ERROR}
+        return {"status": "valid", "game_count": response["game_count"]}
 
     def clear_memory_cache(self, app_id: int = None):
         """Clear in-memory caches for a specific app or everything"""
@@ -180,6 +240,9 @@ class SteamAPI:
         )
         if not result:
             return {"error": "Failed to fetch owned games"}
+        # A private profile answers 200 with an empty response (no game_count)
+        if "game_count" not in (result.get("response") or {}):
+            return {"error": PRIVATE_PROFILE_ERROR, "private": True}
         self.owned_games_cache["owned"] = result
         return result
 
@@ -250,7 +313,7 @@ class SteamAPI:
 
         result = await self._get(
             f"{self.BASE_URL}/IPlayerService/GetGameAchievements/v1/",
-            {"appid": app_id, "language": "english"},
+            {"appid": app_id, "language": self.language},
         )
         meta: Dict[str, Dict[str, Any]] = {}
         for ach in ((result or {}).get("response") or {}).get("achievements") or []:
@@ -278,7 +341,7 @@ class SteamAPI:
 
         schema, global_stats = await asyncio.gather(
             self._get(f"{self.BASE_URL}/ISteamUserStats/GetSchemaForGame/v2/",
-                      {"key": self.api_key, "appid": app_id, "l": "english"}),
+                      {"key": self.api_key, "appid": app_id, "l": self.language}),
             self._get(f"{self.BASE_URL}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/",
                       {"gameid": app_id}),
         )
@@ -309,7 +372,7 @@ class SteamAPI:
 
         result = await self._get(
             f"{self.BASE_URL}/ISteamUserStats/GetPlayerAchievements/v1/",
-            {"key": self.api_key, "steamid": self.steam_id, "appid": app_id, "l": "english"},
+            {"key": self.api_key, "steamid": self.steam_id, "appid": app_id, "l": self.language},
         )
         if not result:
             # Callers treat "Failed to fetch" as a transient (retryable) failure
@@ -318,6 +381,8 @@ class SteamAPI:
         player_stats = result.get("playerstats") or {}
         if player_stats.get("success") is False:
             error_msg = player_stats.get("error", "Unknown error")
+            if "not public" in error_msg.lower():
+                return {"error": PRIVATE_PROFILE_ERROR, "private": True}
             if "no registration for app details" in error_msg.lower():
                 return {"error": f"App {app_id} has no achievement support"}
             logger.debug(f"Steam API error for app {app_id}: {error_msg}")
