@@ -11,7 +11,6 @@ export {
   FaTrophy,
   FaChevronDown,
   FaChevronUp,
-  FaExchangeAlt,
   FaLock,
   FaClock,
   FaClipboard,

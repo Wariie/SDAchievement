@@ -4,10 +4,7 @@
  * Steam CDN URL templates for game artwork
  */
 export const STEAM_CDN_URLS = {
-  HEADER: (appId: number) => `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`,
-  GRID: (appId: number) => `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`,
-  ICON: (appId: number) => `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/icon.jpg`,
-  LOGO: (appId: number) => `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/logo.png`
+  HEADER: (appId: number) => `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`
 };
 
 /**

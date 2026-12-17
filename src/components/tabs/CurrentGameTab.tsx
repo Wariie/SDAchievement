@@ -91,9 +91,7 @@ export const CurrentGameTab: VFC<CurrentGameTabProps> = ({
         total_achievements: trackedGameAchievements?.total || 0,
         unlocked_achievements: trackedGameAchievements?.unlocked || 0,
         achievement_percentage: trackedGameAchievements?.percentage || 0,
-        header_image: STEAM_CDN_URLS.HEADER(trackedGame.app_id),
-        img_icon_url: STEAM_CDN_URLS.ICON(trackedGame.app_id),
-        img_logo_url: STEAM_CDN_URLS.LOGO(trackedGame.app_id)
+        header_image: STEAM_CDN_URLS.HEADER(trackedGame.app_id)
       };
     }
     
