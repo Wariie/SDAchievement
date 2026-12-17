@@ -145,7 +145,7 @@ Released under the **BSD-3-Clause License** – see [LICENSE](LICENSE) for detai
 
 ## 📞 Support
 
-- 🐞 [Report issues / request features](https://github.com/Wariie/SDAchivement/issues)  
+- 🐞 [Report issues / request features](https://github.com/Wariie/SDAchievement/issues)  
 - 💬 [Join the Decky Loader Community Discord](https://discord.gg/deckyloader)  
 
 ---

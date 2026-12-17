@@ -33,10 +33,6 @@ class Logger {
     };
   }
 
-  configure(config: Partial<LogConfig>): void {
-    this.config = { ...this.config, ...config };
-  }
-
   private shouldLog(level: LogLevel): boolean {
     return level >= this.config.level;
   }
@@ -88,35 +84,7 @@ class Logger {
   error(message: string, ...args: any[]): void {
     this.logWithLevel(LogLevel.ERROR, 'ERROR', message, ...args);
   }
-
-  // Convenience methods for common use cases
-  apiCall(endpoint: string, params?: any): void {
-    this.debug(`API Call: ${endpoint}`, params);
-  }
-
-  apiResponse(endpoint: string, success: boolean, data?: any): void {
-    if (success) {
-      this.debug(`API Success: ${endpoint}`, data);
-    } else {
-      this.warn(`API Failed: ${endpoint}`, data);
-    }
-  }
-
-  performanceStart(operation: string): void {
-    this.debug(`Performance Start: ${operation}`);
-  }
-
-  performanceEnd(operation: string, duration: number): void {
-    this.debug(`Performance End: ${operation} (${duration}ms)`);
-  }
-
-  userAction(action: string, data?: any): void {
-    this.info(`User Action: ${action}`, data);
-  }
 }
 
 // Export singleton instance
 export const logger = new Logger();
-
-// Export for testing/configuration
-export { Logger };

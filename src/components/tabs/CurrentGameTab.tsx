@@ -9,7 +9,6 @@ import { AchievementList } from "../achievements/AchievementList";
 import { LoadingSpinner } from "../common/LoadingSpinner";
 import { GameSelectionModal } from "../game/GameSelectionModal";
 import { steamClientAPI, isSteamClientAvailable } from "../../utils/steam_client";
-import { hybridAPI } from "../../services/hybridApi";
 import { STEAM_CDN_URLS, ACHIEVEMENT_RARITY } from "../../constants/steam";
 
 interface CurrentGameTabProps {
@@ -58,10 +57,9 @@ export const CurrentGameTab: VFC<CurrentGameTabProps> = ({
   
   const monitorAppAchievements = useCallback((appId: number) => {
     if (!steamClientAvailable) return () => {};
+    // On unlock, refresh this game only (onRefreshAchievements clears its cache entry). Clearing the
+    // whole cache here also dropped the saved overall progress and forced a full library recalculation.
     return steamClientAPI.onAchievementChanges(appId, () => {
-      // Refresh backend cache when new achievement unlocked
-      hybridAPI.refreshCache();
-      // Trigger refresh for current achievements
       onRefreshAchievements();
     });
   }, [steamClientAvailable, onRefreshAchievements]);
@@ -93,9 +91,7 @@ export const CurrentGameTab: VFC<CurrentGameTabProps> = ({
         total_achievements: trackedGameAchievements?.total || 0,
         unlocked_achievements: trackedGameAchievements?.unlocked || 0,
         achievement_percentage: trackedGameAchievements?.percentage || 0,
-        header_image: STEAM_CDN_URLS.HEADER(trackedGame.app_id),
-        img_icon_url: STEAM_CDN_URLS.ICON(trackedGame.app_id),
-        img_logo_url: STEAM_CDN_URLS.LOGO(trackedGame.app_id)
+        header_image: STEAM_CDN_URLS.HEADER(trackedGame.app_id)
       };
     }
     

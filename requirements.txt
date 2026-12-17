@@ -1,2 +1,4 @@
+# Audited in CI (pip-audit). Not bundled: Decky Loader provides aiohttp at runtime.
 aiohttp>=3.9.0
+# Only used by test/script_test_steam_api_key.py (manual key check)
 requests>=2.31.0

@@ -25,9 +25,9 @@
   "author": "Guilhem MATEO",
   "license": "BSD-3-Clause",
   "bugs": {
-    "url": "https://github.com/wariie/SDAchivement/issues"
+    "url": "https://github.com/Wariie/SDAchievement/issues"
   },
-  "homepage": "https://github.com/wariie/SDAchivement#readme",
+  "homepage": "https://github.com/Wariie/SDAchievement#readme",
   "devDependencies": {
     "@decky/rollup": "^1.0.2",
     "@decky/ui": "^4.10.6",
