@@ -26,17 +26,13 @@ def _positive_int(value) -> Optional[int]:
 class GameDetectorService:
     """Detects the running Steam game"""
 
-    async def get_current_game(self, test_app_id: Optional[int], api, hint_app_id: Optional[int] = None) -> Dict:
+    async def get_current_game(self, api, hint_app_id: Optional[int] = None) -> Dict:
         """Get the currently running game.
 
         hint_app_id is the running app reported by the Steam UI (frontend); it skips the
         file/process probing, which is only a fallback.
         """
         try:
-            if test_app_id:
-                info = await self._get_game_info(test_app_id, api)
-                return self._game_dict(test_app_id, info, prefix="[TEST] ")
-
             app_id = hint_app_id or await asyncio.get_running_loop().run_in_executor(None, self._detect_running_app_id)
             if not app_id:
                 return {"error": "No game currently running"}
@@ -48,10 +44,10 @@ class GameDetectorService:
             return {"error": f"Failed to get current game: {e}"}
 
     @staticmethod
-    def _game_dict(app_id: int, info: Dict, prefix: str = "") -> Dict:
+    def _game_dict(app_id: int, info: Dict) -> Dict:
         return {
             "app_id": app_id,
-            "name": f"{prefix}{info.get('name') or f'App {app_id}'}",
+            "name": info.get("name") or f"App {app_id}",
             "is_running": True,
             "has_achievements": info.get("has_achievements", False),
             "total_achievements": info.get("total_achievements", 0),

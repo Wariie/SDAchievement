@@ -135,7 +135,6 @@ export interface PluginSettings {
   steam_user_id?: string;
   auto_refresh: boolean;
   refresh_interval: number;
-  test_app_id?: number;
   tracked_game?: TrackedGame;
   api_key_set?: boolean;
   error?: string;

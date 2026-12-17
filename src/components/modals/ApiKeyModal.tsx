@@ -3,7 +3,8 @@ import { VFC, useState, useEffect } from "react";
 import {
   ModalRoot,
   TextField,
-  ButtonItem,
+  DialogButton,
+  Focusable,
   PanelSection,
   PanelSectionRow
 } from "@decky/ui";
@@ -236,26 +237,20 @@ export const ApiKeyModal: VFC<ApiKeyModalProps> = ({
 
         <PanelSection>
           <PanelSectionRow>
-            <div style={{
-              display: "flex",
-              gap: "10px",
-              justifyContent: "flex-end",
-              width: "100%"
-            }}>
-              <ButtonItem
-                onClick={closeModal}
-                disabled={isSaving}
-              >
+            {/* DialogButtons, not ButtonItems: a ButtonItem reserves a label column, which
+                pushed each button into the right half of its slot */}
+            <Focusable flow-children="horizontal" style={{ display: "flex", gap: "10px", width: "100%" }}>
+              <DialogButton style={{ flex: 1, minWidth: 0 }} onClick={closeModal} disabled={isSaving}>
                 Cancel
-              </ButtonItem>
-
-              <ButtonItem
+              </DialogButton>
+              <DialogButton
+                style={{ flex: 1, minWidth: 0 }}
                 onClick={handleSave}
                 disabled={!validateApiKey(apiKey) || isSaving}
               >
                 {isSaving ? "Saving..." : "Save API Key"}
-              </ButtonItem>
-            </div>
+              </DialogButton>
+            </Focusable>
           </PanelSectionRow>
         </PanelSection>
       </div>

@@ -25,5 +25,6 @@ export {
   FaBug,
   FaTrash,
   FaTools,
-  
+  FaEllipsisH,
+  FaFilter,
 } from "react-icons/fa";

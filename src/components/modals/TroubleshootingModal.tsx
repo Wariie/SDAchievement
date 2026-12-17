@@ -7,9 +7,10 @@ import {
   ButtonItem,
 } from "@decky/ui";
 import { toaster } from "@decky/api";
+import { IconButton } from "../common/IconButton";
 import { hybridAPI } from "../../services/hybridApi";
 import { UseSettingsReturn } from "../../hooks/useSettings";
-import { FaBug, FaCheck, FaExclamationTriangle, FaInfoCircle, FaKey, FaSync, FaTimes, FaTrash, FaWifi } from "../../utils/icons";
+import { FaBug, FaCheck, FaExclamationTriangle, FaInfoCircle, FaKey, FaSync, FaTimes, FaTrash } from "../../utils/icons";
 
 interface TroubleshootingModalProps {
   settings: UseSettingsReturn;
@@ -52,34 +53,6 @@ export const TroubleshootingModal: VFC<TroubleshootingModalProps> = ({
       icon: FaInfoCircle
     });
 
-
-    // API Connectivity (if API key is set)
-    if (settings.apiKeySet) {
-      results.push({
-        name: "Steam API Connection",
-        status: "checking",
-        message: "Testing API connection...",
-        icon: FaWifi
-      });
-
-      try {
-        // Test with a simple API call
-        await hybridAPI.getCurrentGame();
-        results[results.length - 1] = {
-          name: "Steam API Connection",
-          status: "pass",
-          message: "API responding normally",
-          icon: FaWifi
-        };
-      } catch (error) {
-        results[results.length - 1] = {
-          name: "Steam API Connection",
-          status: "fail",
-          message: "API connection failed - check your API key",
-          icon: FaWifi
-        };
-      }
-    }
 
     setDiagnostics(results);
     setIsRunningDiagnostics(false);
@@ -189,16 +162,10 @@ export const TroubleshootingModal: VFC<TroubleshootingModalProps> = ({
               <span style={{ fontSize: "12px", opacity: 0.8 }}>
                 System health check
               </span>
-              <ButtonItem
-                layout="inline"
-                onClick={runDiagnostics}
-                disabled={isRunningDiagnostics}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px" }}>
-                  <FaSync style={{ fontSize: "10px" }} />
-                  {isRunningDiagnostics ? "Checking..." : "Refresh"}
-                </div>
-              </ButtonItem>
+              <IconButton onClick={runDiagnostics} style={{ fontSize: "11px", gap: "6px" }}>
+                <FaSync style={{ fontSize: "10px" }} />
+                {isRunningDiagnostics ? "Checking..." : "Refresh"}
+              </IconButton>
             </div>
           </PanelSectionRow>
 

@@ -1,7 +1,8 @@
 // components/tabs/CurrentGameTab.tsx
 import { VFC, useState, useCallback, useEffect, useMemo } from "react";
-import { PanelSection, PanelSectionRow, ButtonItem, ToggleField, showModal } from "@decky/ui";
-import { FaChevronDown, FaChevronUp } from "../../utils/icons";
+import { PanelSection, PanelSectionRow, ButtonItem, ToggleField, showModal, staticClasses } from "@decky/ui";
+import { FaFilter } from "../../utils/icons";
+import { IconButton } from "../common/IconButton";
 import { GameInfo, AchievementData, SortBy, TrackedGame } from "../../models";
 import { GameBanner } from "../game/GameBanner";
 import { ProgressDisplay } from "../common/ProgressDisplay";
@@ -173,6 +174,10 @@ export const CurrentGameTab: VFC<CurrentGameTabProps> = ({
     return names[rarity as keyof typeof names] || "All";
   };
 
+  // Anything other than the defaults narrows or reorders the list: show it on the filter button
+  const filtersActive = filters.showHidden || filters.showUnlockedOnly || filters.showLockedOnly ||
+    filters.rarity !== ACHIEVEMENT_RARITY.ALL || filters.sortBy !== "unlock" || filters.sortOrder !== "desc";
+
   const cycleSortOption = () => {
     const sortOptions = [
       { sort: "unlock" as SortBy, order: "desc" as const },
@@ -235,27 +240,24 @@ export const CurrentGameTab: VFC<CurrentGameTabProps> = ({
         </PanelSection>
       )}
 
-      {/* Collapsible Filters and Sort */}
+      {/* Achievements: header with filter button, optional filter panel, list */}
       {hasAchievementsToShow && (
         <PanelSection>
           <PanelSectionRow>
-            <ButtonItem
-              layout="below"
-              onClick={() => setFilters(prev => ({ ...prev, expanded: !prev.expanded }))}
-            >
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                fontSize: "14px",
-                width: "100%"
-              }}>
-                <span style={{ fontWeight: "500" }}>
-                  Filters & Sort
-                </span>
-                {filters.expanded ? <FaChevronUp size={12} /> : <FaChevronDown size={12} />}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div className={staticClasses.PanelSectionTitle} style={{ padding: 0, margin: 0 }}>
+                Achievements
               </div>
-            </ButtonItem>
+              <IconButton
+                onClick={() => setFilters(prev => ({ ...prev, expanded: !prev.expanded }))}
+                style={{ color: filtersActive || filters.expanded ? "#4a9eff" : undefined }}
+              >
+                <FaFilter style={{ fontSize: "12px" }} />
+                {filtersActive && (
+                  <span style={{ width: "6px", height: "6px", borderRadius: "50%", backgroundColor: "#4a9eff" }} />
+                )}
+              </IconButton>
+            </div>
           </PanelSectionRow>
 
           {filters.expanded && (
@@ -346,12 +348,7 @@ export const CurrentGameTab: VFC<CurrentGameTabProps> = ({
           )}
             </>
           )}
-        </PanelSection>
-      )}
 
-      {/* Achievement List */}
-      {hasAchievementsToShow && (
-        <PanelSection title="Achievements">
           <div>
             <AchievementList
               achievements={displayAchievements.achievements}
