@@ -48,10 +48,14 @@ class FileCacheService:
             return False
 
     async def clear_cache(self, app_id: int = None) -> bool:
-        """Clear one game's cached details (plus the overall progress it feeds into), or everything"""
+        """Clear one game's cached details, or everything.
+
+        A single-game refresh (e.g. after an unlock) keeps the saved overall progress: dropping it
+        would force a full library recalculation. The Overall tab's refresh recalculates it.
+        """
         try:
             if app_id:
-                files = [self.cache_dir / f"game_{app_id}.json", self.cache_dir / PROGRESS_FILE]
+                files = [self.cache_dir / f"game_{app_id}.json"]
             else:
                 files = list(self.cache_dir.glob("*.json"))
             for cache_file in files:
