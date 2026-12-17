@@ -10,18 +10,15 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from datetime import datetime
 
+from .steam_paths import steam_roots
+
 
 class LocalConfigParser:
     """Parser for Steam's localconfig.vdf file"""
     
     def __init__(self, user_id: str):
         self.user_id = user_id
-        self.steam_paths = [
-            Path(f"/home/deck/.local/share/Steam/userdata/{user_id}/config/localconfig.vdf"),
-            Path(f"/home/deck/.steam/steam/userdata/{user_id}/config/localconfig.vdf"),
-            Path(decky.DECKY_USER_HOME) / f".local/share/Steam/userdata/{user_id}/config/localconfig.vdf",
-            Path(decky.DECKY_USER_HOME) / f".steam/steam/userdata/{user_id}/config/localconfig.vdf"
-        ]
+        self.steam_paths = [root / f"userdata/{user_id}/config/localconfig.vdf" for root in steam_roots()]
         self.config_path = None
         self.cached_content = None
         self.cache_time = 0

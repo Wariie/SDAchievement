@@ -27,7 +27,8 @@ def test_steam_api_key():
         print("❌ Invalid API key format! Steam API keys should be hexadecimal.")
         return False
     
-    print(f"🔍 Testing API key: {api_key[:8]}...{api_key[-8:]}")
+    # Never echo the key itself (not even partially): terminals and logs get shared
+    print("🔍 Testing API key...")
     print()
     
     # Test 1: Get Steam user info
