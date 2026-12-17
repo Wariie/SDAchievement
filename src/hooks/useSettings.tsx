@@ -5,8 +5,6 @@ import {
   loadSettings,
   setSteamApiKey,
   setSteamUserId,
-  setTestGame,
-  clearTestGame,
   reloadSettings,
   saveRefreshIntervalBackend,
   saveAutoRefreshBackend,
@@ -22,20 +20,16 @@ export interface UseSettingsReturn {
   steamUserId: string;
   autoRefresh: boolean;
   refreshInterval: number;
-  testGameId: string;
   steamApiKey: string;
   trackedGame: TrackedGame | null;
   settingsLoaded: boolean;
 
   // Setters
   setSteamApiKeyState: (key: string) => void;
-  setTestGameId: (id: string) => void;
 
   // Actions
   loadPluginSettings: () => Promise<void>;
   saveApiKey: (apiKey?: string) => Promise<boolean>;
-  handleSetTestGame: () => Promise<boolean>;
-  handleClearTestGame: () => Promise<boolean>;
   saveAutoRefresh: (enabled: boolean) => Promise<void>;
   saveRefreshInterval: (interval: number) => Promise<void>;
   handleReloadSettings: () => Promise<void>;
@@ -46,7 +40,6 @@ export const useSettings = (): UseSettingsReturn => {
   const [steamUserId, setSteamUserIdState] = useState("");
   const [autoRefresh, setAutoRefresh] = useState(false); // Default to disabled to reduce CPU usage
   const [refreshInterval, setRefreshInterval] = useState(60); // Default to 1 minute to reduce CPU usage
-  const [testGameId, setTestGameId] = useState("");
   const [steamApiKey, setSteamApiKeyState] = useState("");
   const [trackedGame, setTrackedGame] = useState<TrackedGame | null>(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -62,11 +55,6 @@ export const useSettings = (): UseSettingsReturn => {
         setAutoRefresh(result.auto_refresh ?? false);
         setRefreshInterval(result.refresh_interval ?? 60);
         lastSavedInterval.current = result.refresh_interval ?? 60;
-        if (result.test_app_id) {
-          setTestGameId(result.test_app_id.toString());
-        } else {
-          setTestGameId("");
-        }
 
         // Always set tracked game (including null/undefined to clear it)
         setTrackedGame(result.tracked_game || null);
@@ -141,67 +129,6 @@ export const useSettings = (): UseSettingsReturn => {
     }
   }, [steamApiKey]);
 
-  const handleSetTestGame = useCallback(async () => {
-    try {
-      const appId = parseInt(testGameId);
-      if (isNaN(appId)) {
-        toaster.toast({
-          title: "Invalid ID",
-          body: "Please enter a valid number",
-          critical: true
-        });
-        return false;
-      }
-
-      const success = await setTestGame(appId);
-      if (success) {
-        toaster.toast({
-          title: "Test Game Set",
-          body: `Testing with App ID: ${appId}`
-        });
-        return true;
-      }
-      return false;
-    } catch (error) {
-      logger.error("Failed to set test game:", error);
-      toaster.toast({
-        title: "Error",
-        body: "Failed to set test game",
-        critical: true
-      });
-      return false;
-    }
-  }, [testGameId]);
-
-  const handleClearTestGame = useCallback(async () => {
-    try {
-      const success = await clearTestGame();
-      if (success) {
-        toaster.toast({
-          title: "Test Game Cleared",
-          body: "Now detecting games normally"
-        });
-        setTestGameId("");
-        return true;
-      } else {
-        toaster.toast({
-          title: "Error",
-          body: "Failed to clear test game",
-          critical: true
-        });
-        return false;
-      }
-    } catch (error) {
-      logger.error("Failed to clear test game:", error);
-      toaster.toast({
-        title: "Error",
-        body: "Failed to clear test game",
-        critical: true
-      });
-      return false;
-    }
-  }, []);
-
   const saveAutoRefresh = useCallback(async (enabled: boolean) => {
     try {
       setAutoRefresh(enabled);
@@ -255,11 +182,6 @@ export const useSettings = (): UseSettingsReturn => {
         setAutoRefresh(reloaded.auto_refresh ?? false);
         setRefreshInterval(reloaded.refresh_interval ?? 60);
         lastSavedInterval.current = reloaded.refresh_interval ?? 60;
-        if (reloaded.test_app_id) {
-          setTestGameId(reloaded.test_app_id.toString());
-        } else {
-          setTestGameId("");
-        }
 
         // Always set tracked game (including null/undefined to clear it)
         setTrackedGame(reloaded.tracked_game || null);
@@ -291,20 +213,16 @@ export const useSettings = (): UseSettingsReturn => {
     steamUserId,
     autoRefresh,
     refreshInterval,
-    testGameId,
     steamApiKey,
     trackedGame,
     settingsLoaded,
 
     // Setters
     setSteamApiKeyState,
-    setTestGameId,
 
     // Actions
     loadPluginSettings,
     saveApiKey,
-    handleSetTestGame,
-    handleClearTestGame,
     saveAutoRefresh,
     saveRefreshInterval,
     handleReloadSettings

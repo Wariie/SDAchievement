@@ -73,6 +73,10 @@ class Plugin:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
 
             await self.settings_service.load()
+            # The "test game" option was removed (tracking a game covers it); drop a leftover
+            # value so detection is not stuck on a fake running game
+            if "test_app_id" in (self.settings_service.settings or {}):
+                await self.settings_service.update(test_app_id=None)
             await self._reinitialize_api()
             decky.logger.info(f"Plugin initialization complete - API ready: {bool(self.api)}")
         except Exception as e:
@@ -126,7 +130,6 @@ class Plugin:
         # The raw API key is never sent back to the frontend; it only needs to know whether one is set
         return {
             "steam_user_id": self.settings_service.user_id or "",
-            "test_app_id": self.settings_service.test_app_id,
             "api_key_set": bool(self.settings_service.api_key),
             "user_id_set": bool(self.settings_service.user_id),
             "auto_refresh": settings.get("auto_refresh", DEFAULTS["AUTO_REFRESH"]),
@@ -190,22 +193,12 @@ class Plugin:
     async def clear_tracked_game(self) -> bool:
         return await self.settings_service.update(tracked_game=None)
 
-    async def set_test_game(self, app_id: int) -> bool:
-        app_id = _validate_app_id(app_id)
-        if app_id is None:
-            decky.logger.warning("Rejected set_test_game with invalid app_id")
-            return False
-        return await self.settings_service.update(test_app_id=app_id)
-
-    async def clear_test_game(self) -> bool:
-        return await self.settings_service.update(test_app_id=None)
-
     # ==================== Game Detection ====================
 
     async def get_current_game(self, app_id: int = None) -> Optional[Dict]:
         """Get the running game; app_id is the running app as seen by the Steam UI, if known"""
         hint = _validate_app_id(app_id) if app_id is not None else None
-        result = await self.game_detector.get_current_game(self.settings_service.test_app_id, self.api, hint)
+        result = await self.game_detector.get_current_game(self.api, hint)
         return result if result and not result.get("error") else None
 
     async def get_installed_games(self) -> List[Dict]:

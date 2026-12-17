@@ -1,9 +1,9 @@
 // components/game/TrackingControls.tsx
 import { VFC } from "react";
 import { PanelSection, PanelSectionRow, ButtonItem } from "@decky/ui";
-import { FaEye, FaTimes, FaPlus } from "../../utils/icons";
+import { FaEye, FaPlus } from "../../utils/icons";
 import { GameInfo, TrackedGame } from "../../models";
-import { logger } from "../../utils/logger";
+import { TrackedGameActions } from "./TrackedGameActions";
 
 interface TrackingControlsProps {
   game: GameInfo | null;
@@ -58,35 +58,11 @@ export const TrackingControls: VFC<TrackingControlsProps> = ({
         </PanelSectionRow>
       )}
 
-      {/* Tracked game - offer to change/clear */}
+      {/* Tracked game - change / clear on one row */}
       {viewMode === "tracked" && trackedGame && (
-        <>
-          <PanelSectionRow>
-            <ButtonItem layout="below" onClick={onSelectTracked}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" }}>
-                <FaEye style={{ fontSize: "12px" }} />
-                Change Tracked Game
-              </div>
-            </ButtonItem>
-          </PanelSectionRow>
-          <PanelSectionRow>
-            <ButtonItem
-              layout="below"
-              onClick={async () => {
-                try {
-                  await onClearTracked();
-                } catch (error) {
-                  logger.error("TrackingControls: Clear tracked game failed:", error);
-                }
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" }}>
-                <FaTimes style={{ fontSize: "12px" }} />
-                Clear Tracked Game
-              </div>
-            </ButtonItem>
-          </PanelSectionRow>
-        </>
+        <PanelSectionRow>
+          <TrackedGameActions onChange={onSelectTracked} onClear={onClearTracked} />
+        </PanelSectionRow>
       )}
     </PanelSection>
   );

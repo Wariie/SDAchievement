@@ -1,34 +1,21 @@
-// components/tabs/SettingsTabModal.tsx - Modal-based settings redesign
+// components/tabs/SettingsTab.tsx
 import { VFC, useCallback } from "react";
 import {
   PanelSection,
   PanelSectionRow,
   ButtonItem,
-  showModal,
-  MenuItem,
-  Menu,
-  showContextMenu
+  ToggleField,
+  DropdownItem,
+  showModal
 } from "@decky/ui";
-import {
-  FaKey,
-  FaCog,
-  FaSync,
-  FaEye,
-  FaTrash,
-  FaGamepad,
-  FaCheck,
-  FaTimes,
-  FaTools
-} from "../../utils/icons";
+import { FaKey, FaEye, FaGamepad, FaCheck, FaTimes, FaTools } from "../../utils/icons";
 import { toaster } from "@decky/api";
-import { logger } from "../../utils/logger";
 import { UseSettingsReturn } from "../../hooks/useSettings";
 import { GameSelectionModal } from "../game/GameSelectionModal";
+import { TrackedGameActions } from "../game/TrackedGameActions";
 import { ApiKeyModal } from "../modals/ApiKeyModal";
-import { AdvancedSettingsModal } from "../modals/AdvancedSettingsModal";
 import { TroubleshootingModal } from "../modals/TroubleshootingModal";
 import { GameInfo, TrackedGame } from "../../models";
-
 
 interface SettingsTabModalProps {
   settings: UseSettingsReturn;
@@ -40,6 +27,15 @@ interface SettingsTabModalProps {
   onClearTrackedGame: () => Promise<void>;
 }
 
+const REFRESH_INTERVALS = [
+  { data: 30, label: "30 seconds" },
+  { data: 60, label: "1 minute" },
+  { data: 120, label: "2 minutes" },
+  { data: 300, label: "5 minutes" }
+];
+
+const rowContent = { display: "flex", alignItems: "center", gap: "10px", textAlign: "left" as const };
+
 export const SettingsTabModal: VFC<SettingsTabModalProps> = ({
   settings,
   games,
@@ -50,9 +46,7 @@ export const SettingsTabModal: VFC<SettingsTabModalProps> = ({
 }) => {
 
   const handleOpenApiKeyModal = useCallback(() => {
-    let modalInstance: any = null;
-
-    modalInstance = showModal(
+    const modal = showModal(
       <ApiKeyModal
         currentApiKey={settings.steamApiKey}
         onSave={async (apiKey: string) => {
@@ -62,32 +56,17 @@ export const SettingsTabModal: VFC<SettingsTabModalProps> = ({
           }
           return success;
         }}
-        closeModal={() => modalInstance?.Close()}
+        closeModal={() => modal.Close()}
       />
     );
-  }, [settings.setSteamApiKeyState, settings.saveApiKey, onFullRefresh]);
-
-  const handleOpenAdvancedSettings = useCallback(() => {
-    let modalInstance: any = null;
-
-    modalInstance = showModal(
-      <AdvancedSettingsModal
-        currentTestGameId={settings.testGameId}
-        onSaveTestGame={settings.handleSetTestGame}
-        onClearTestGame={settings.handleClearTestGame}
-        closeModal={() => modalInstance?.Close()}
-      />
-    );
-  }, [settings]);
+  }, [settings.steamApiKey, settings.saveApiKey, onFullRefresh]);
 
   const handleOpenTroubleshooting = useCallback(() => {
-    let modalInstance: any = null;
-
-    modalInstance = showModal(
+    const modal = showModal(
       <TroubleshootingModal
         settings={settings}
         onFullRefresh={onFullRefresh}
-        closeModal={() => modalInstance?.Close()}
+        closeModal={() => modal.Close()}
       />
     );
   }, [settings, onFullRefresh]);
@@ -102,286 +81,88 @@ export const SettingsTabModal: VFC<SettingsTabModalProps> = ({
       return;
     }
 
-    let modalInstance: any = null;
-
-    modalInstance = showModal(
+    const modal = showModal(
       <GameSelectionModal
         games={games}
         onSelect={async (game) => {
-          await onSetTrackedGame({
-            app_id: game.app_id,
-            name: game.name
-          });
-          modalInstance?.Close();
+          await onSetTrackedGame({ app_id: game.app_id, name: game.name });
+          modal.Close();
         }}
-        closeModal={() => modalInstance?.Close()}
+        closeModal={() => modal.Close()}
       />
     );
   }, [games, onSetTrackedGame]);
 
-
   return (
     <div style={{ padding: "0", margin: "0" }}>
-      {/* Quick Status Overview */}
-      <PanelSection title="Configuration Status">
+      {/* Steam API: status and configuration in one row */}
+      <PanelSection title="Steam API">
         <PanelSectionRow>
-          <div style={{
-            display: "flex",
-            justifyContent: "center",
-            marginBottom: "8px"
-          }}>
-            {/* API Key Status */}
-            <div style={{
-              padding: "12px",
-              backgroundColor: settings.apiKeySet ?
-                "rgba(76, 175, 80, 0.1)" : "rgba(244, 67, 54, 0.1)",
-              borderRadius: "8px",
-              border: `1px solid ${settings.apiKeySet ? '#4CAF50' : '#F44336'}40`,
-              width: "100%",
-              maxWidth: "300px"
-            }}>
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                marginBottom: "4px",
-                }}>
-                {settings.apiKeySet ?
-                  <FaCheck style={{ color: "#4CAF50", fontSize: "14px" }} /> :
-                  <FaTimes style={{ color: "#F44336", fontSize: "14px" }} />
-                }
-                <span style={{ fontSize: "14px", fontWeight: "bold" }}>
-                  Steam API {settings.apiKeySet ? "Configured" : "Not Configured"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </PanelSectionRow>
-
-      </PanelSection>
-
-      {/* Main Configuration Actions */}
-      <PanelSection title="Configuration">
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            onClick={handleOpenApiKeyModal}
-          >
-            <div style={{
-              display: "flex",
-              textAlign: "left",
-              gap: "10px",
-              padding: "4px 0"
-            }}>
-              <FaKey style={{ fontSize: "16px", color: "#4a9eff", width: "16px", textAlign: "center", display: "inline-block" }} />
-              <div>
-                <div style={{ fontSize: "14px", fontWeight: "bold" }}>
-                  Steam API Key
-                </div>
+          <ButtonItem layout="below" onClick={handleOpenApiKeyModal}>
+            <div style={rowContent}>
+              <FaKey style={{ fontSize: "16px", color: "#4a9eff", flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: "14px", fontWeight: "bold" }}>API Key</div>
                 <div style={{ fontSize: "12px", opacity: 0.7 }}>
-                  {settings.apiKeySet ? "Update your API key" : "Configure API key to enable features"}
+                  {settings.apiKeySet ? "Configured - tap to update" : "Required for most features - tap to set up"}
                 </div>
               </div>
-            </div>
-          </ButtonItem>
-        </PanelSectionRow>
-
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            onClick={handleOpenAdvancedSettings}
-          >
-            <div style={{
-              display: "flex",
-              textAlign: "left",
-              gap: "10px",
-              padding: "4px 0"
-            }}>
-              <FaCog style={{ fontSize: "16px", color: "#4a9eff", width: "16px", textAlign: "center", display: "inline-block" }} />
-              <div>
-                <div style={{ fontSize: "14px", fontWeight: "bold" }}>
-                  Testing Options
-                </div>
-              </div>
+              {settings.apiKeySet
+                ? <FaCheck style={{ color: "#4CAF50", fontSize: "14px", flexShrink: 0 }} />
+                : <FaTimes style={{ color: "#F44336", fontSize: "14px", flexShrink: 0 }} />}
             </div>
           </ButtonItem>
         </PanelSectionRow>
       </PanelSection>
 
-      {/* Auto Refresh Settings */}
+      {/* Auto Refresh */}
       <PanelSection title="Auto Refresh">
         <PanelSectionRow>
-          <div style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginBottom: "8px"
-          }}>
-            <div>
-              <div style={{ fontSize: "14px", fontWeight: "bold" }}>
-                Auto-refresh achievements
-              </div>
-              <div style={{ fontSize: "12px", opacity: 0.7 }}>
-                Update automatically while viewing current game
-              </div>
-            </div>
-            <div style={{
-              padding: "4px 8px",
-              borderRadius: "12px",
-              backgroundColor: settings.autoRefresh ? "rgba(76, 175, 80, 0.2)" : "rgba(158, 158, 158, 0.2)",
-              fontSize: "11px",
-              fontWeight: "bold",
-              color: settings.autoRefresh ? "#4CAF50" : "#999"
-            }}>
-              {settings.autoRefresh ? "ON" : "OFF"}
-            </div>
-          </div>
+          <ToggleField
+            label="Auto-refresh achievements"
+            description="Update automatically while viewing the current game"
+            checked={settings.autoRefresh}
+            onChange={(enabled) => settings.saveAutoRefresh(enabled)}
+          />
         </PanelSectionRow>
-
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            onClick={() => settings.saveAutoRefresh(!settings.autoRefresh)}
-          >
-            <div style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: "14px"
-            }}>
-              <FaSync style={{ fontSize: "14px" }} />
-              {settings.autoRefresh ? "Disable Auto-refresh" : "Enable Auto-refresh"}
-            </div>
-          </ButtonItem>
-        </PanelSectionRow>
-
         {settings.autoRefresh && (
           <PanelSectionRow>
-            <ButtonItem
-              layout="below"
-              onClick={() => {
-                showContextMenu(
-                  <Menu label="Refresh Interval">
-                    <MenuItem onClick={() => settings.saveRefreshInterval(30)}>
-                      30 seconds
-                    </MenuItem>
-                    <MenuItem onClick={() => settings.saveRefreshInterval(60)}>
-                      1 minute (recommended)
-                    </MenuItem>
-                    <MenuItem onClick={() => settings.saveRefreshInterval(120)}>
-                      2 minutes
-                    </MenuItem>
-                    <MenuItem onClick={() => settings.saveRefreshInterval(300)}>
-                      5 minutes
-                    </MenuItem>
-                  </Menu>
-                );
-              }}
-            >
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                fontSize: "14px"
-              }}>
-                <FaCog style={{ fontSize: "12px" }} />
-                Interval: {settings.refreshInterval < 60 ?
-                  `${settings.refreshInterval} seconds` :
-                  `${settings.refreshInterval / 60} minutes`}
-              </div>
-            </ButtonItem>
+            <DropdownItem
+              label="Interval"
+              menuLabel="Refresh Interval"
+              rgOptions={REFRESH_INTERVALS}
+              selectedOption={settings.refreshInterval}
+              onChange={(option) => settings.saveRefreshInterval(option.data)}
+            />
           </PanelSectionRow>
         )}
       </PanelSection>
 
-      {/* Tracked Game Section */}
+      {/* Tracked Game */}
       <PanelSection title="Tracked Game">
-        <PanelSectionRow>
-          <div style={{ fontSize: "12px", opacity: 0.8, marginBottom: "12px" }}>
-            Track achievements for a specific game even when not running
-          </div>
-        </PanelSectionRow>
-
         {trackedGame ? (
           <>
             <PanelSectionRow>
-              <div style={{
-                padding: "12px",
-                backgroundColor: "rgba(74, 158, 255, 0.1)",
-                borderRadius: "8px",
-                border: "1px solid rgba(74, 158, 255, 0.3)",
-                marginBottom: "8px"
-              }}>
-                <div style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  marginBottom: "6px"
-                }}>
-                  <FaEye style={{ color: "#4a9eff", fontSize: "14px" }} />
-                  <span style={{ fontWeight: "bold", fontSize: "14px" }}>
-                    {trackedGame.name}
-                  </span>
-                </div>
-                <div style={{ fontSize: "11px", opacity: 0.7, fontFamily: "monospace" }}>
-                  App ID: {trackedGame.app_id}
-                </div>
+              <div style={{ ...rowContent, gap: "8px", fontSize: "14px", padding: "4px 0" }}>
+                <FaEye style={{ color: "#4a9eff", fontSize: "14px", flexShrink: 0 }} />
+                <span style={{ fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {trackedGame.name}
+                </span>
               </div>
             </PanelSectionRow>
-
             <PanelSectionRow>
-              <ButtonItem
-                layout="below"
-                onClick={handleSelectTrackedGame}
-              >
-                <div style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "14px"
-                }}>
-                  <FaGamepad style={{ fontSize: "14px" }} />
-                  Change Tracked Game
-                </div>
-              </ButtonItem>
-            </PanelSectionRow>
-
-            <PanelSectionRow>
-              <ButtonItem
-                layout="below"
-                onClick={async () => {
-                  try {
-                    await onClearTrackedGame();
-                  } catch (error) {
-                    logger.error("Failed to clear tracked game:", error);
-                  }
-                }}
-              >
-                <div style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "14px"
-                }}>
-                  <FaTrash style={{ fontSize: "14px" }} />
-                  Clear Tracked Game
-                </div>
-              </ButtonItem>
+              <TrackedGameActions onChange={handleSelectTrackedGame} onClear={onClearTrackedGame} />
             </PanelSectionRow>
           </>
         ) : (
           <PanelSectionRow>
             <ButtonItem
               layout="below"
+              description="Follow a game's achievements even when it isn't running"
               onClick={handleSelectTrackedGame}
             >
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                fontSize: "14px"
-              }}>
-                <FaGamepad style={{ fontSize: "16px" }} />
+              <div style={{ ...rowContent, gap: "8px", fontSize: "14px" }}>
+                <FaGamepad style={{ fontSize: "14px" }} />
                 Select Tracked Game
               </div>
             </ButtonItem>
@@ -389,66 +170,16 @@ export const SettingsTabModal: VFC<SettingsTabModalProps> = ({
         )}
       </PanelSection>
 
-      {/* Troubleshooting Section */}
+      {/* Troubleshooting (reload, refresh and reset all live in the modal) */}
       <PanelSection title="Troubleshooting">
         <PanelSectionRow>
-          <div style={{ fontSize: "12px", opacity: 0.8, marginBottom: "12px" }}>
-            Having issues? Access diagnostic tools and fixes:
-          </div>
-        </PanelSectionRow>
-
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            onClick={handleOpenTroubleshooting}
-          >
-            <div style={{
-              display: "flex",
-              textAlign: "left",
-              gap: "12px",
-              padding: "6px 0"
-            }}>
-              <FaTools style={{ 
-                fontSize: "18px", 
-                color: "#4a9eff", 
-                width: "18px", 
-                textAlign: "center", 
-                display: "inline-block",
-                marginTop: "2px"
-              }} />
-              <div>
-                <div style={{ fontSize: "14px", fontWeight: "bold" }}>
-                  Open Troubleshooting Tools
-                </div>
-              </div>
+          <ButtonItem layout="below" onClick={handleOpenTroubleshooting}>
+            <div style={rowContent}>
+              <FaTools style={{ fontSize: "16px", color: "#4a9eff", flexShrink: 0 }} />
+              <div style={{ fontSize: "14px", fontWeight: "bold" }}>Troubleshooting Tools</div>
             </div>
           </ButtonItem>
         </PanelSectionRow>
-
-        {onFullRefresh && (
-          <PanelSectionRow>
-            <ButtonItem
-              layout="below"
-              onClick={async () => {
-                try {
-                  await onFullRefresh();
-                } catch (error) {
-                  logger.error("Force refresh failed:", error);
-                }
-              }}
-            >
-              <div style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                fontSize: "14px"
-              }}>
-                <FaSync style={{ fontSize: "14px" }} />
-                Force Refresh All Data
-              </div>
-            </ButtonItem>
-          </PanelSectionRow>
-        )}
       </PanelSection>
     </div>
   );

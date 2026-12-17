@@ -1,6 +1,5 @@
 // components/game/GameBanner.tsx
 import { VFC } from "react";
-import { PanelSection, PanelSectionRow } from "@decky/ui";
 import { FaBullseye, FaPlay } from "../../utils/icons";
 import { GameBannerProps } from "../../models";
 import { useGameArtwork } from "../../hooks/useGameArtwork";
@@ -32,8 +31,6 @@ export const GameBanner: VFC<GameBannerProps> = ({
 
   // Load artwork and prepare display data
   const { getBestImage } = useGameArtwork(game.app_id || null);
-  const isTestMode = game.name.startsWith("[TEST]");
-  const displayName = game.name.replace("[TEST] ", "");
 
   return (
     <>
@@ -75,27 +72,6 @@ export const GameBanner: VFC<GameBannerProps> = ({
           bottom: 0,
           background: "linear-gradient(to right, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.3) 100%)"
         }} />
-
-        {/* Test Mode Badge */}
-        {isTestMode && (
-          <div style={{
-            position: "absolute",
-            top: "8px",
-            left: "8px",
-            zIndex: 10
-          }}>
-            <span style={{
-              backgroundColor: "#ff6b6b",
-              color: "white",
-              padding: "2px 8px",
-              borderRadius: "12px",
-              fontSize: "10px",
-              fontWeight: "bold"
-            }}>
-              TEST
-            </span>
-          </div>
-        )}
 
         {/* Top Right Visual Toggle */}
         {trackedGame && onViewModeChange && (
@@ -168,27 +144,9 @@ export const GameBanner: VFC<GameBannerProps> = ({
         {/* Game Info */}
         <GameInfoDisplay 
           game={game}
-          displayName={displayName}
+          displayName={game.name}
         />
       </div>
-
-      {/* Test Mode Warning */}
-      {isTestMode && (
-        <PanelSection>
-          <PanelSectionRow>
-            <div style={{
-              backgroundColor: "rgba(255, 107, 107, 0.1)",
-              border: "1px solid rgba(255, 107, 107, 0.3)",
-              borderRadius: "4px",
-              padding: "8px",
-              fontSize: "11px",
-              textAlign: "center"
-            }}>
-              ⚠️ Test mode active - Go to Settings to clear test game
-            </div>
-          </PanelSectionRow>
-        </PanelSection>
-      )}
 
       {/* Tracking Controls */}
       <TrackingControls 

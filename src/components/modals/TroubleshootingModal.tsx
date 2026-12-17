@@ -9,7 +9,7 @@ import {
 import { toaster } from "@decky/api";
 import { hybridAPI } from "../../services/hybridApi";
 import { UseSettingsReturn } from "../../hooks/useSettings";
-import { FaBug, FaCheck, FaExclamationTriangle, FaInfoCircle, FaKey, FaSync, FaTimes, FaTrash, FaWifi } from "../../utils/icons";
+import { FaBug, FaCheck, FaExclamationTriangle, FaInfoCircle, FaKey, FaSync, FaTimes, FaTrash } from "../../utils/icons";
 
 interface TroubleshootingModalProps {
   settings: UseSettingsReturn;
@@ -52,34 +52,6 @@ export const TroubleshootingModal: VFC<TroubleshootingModalProps> = ({
       icon: FaInfoCircle
     });
 
-
-    // API Connectivity (if API key is set)
-    if (settings.apiKeySet) {
-      results.push({
-        name: "Steam API Connection",
-        status: "checking",
-        message: "Testing API connection...",
-        icon: FaWifi
-      });
-
-      try {
-        // Test with a simple API call
-        await hybridAPI.getCurrentGame();
-        results[results.length - 1] = {
-          name: "Steam API Connection",
-          status: "pass",
-          message: "API responding normally",
-          icon: FaWifi
-        };
-      } catch (error) {
-        results[results.length - 1] = {
-          name: "Steam API Connection",
-          status: "fail",
-          message: "API connection failed - check your API key",
-          icon: FaWifi
-        };
-      }
-    }
 
     setDiagnostics(results);
     setIsRunningDiagnostics(false);

@@ -21,7 +21,6 @@ export const getGameArtwork = callable<[app_id: number], GameArtwork>("get_game_
 // Settings Management  
 export const loadSettings = callable<[], PluginSettings>("load_settings");
 export const refreshCache = callable<[app_id?: number], boolean>("refresh_cache");
-export const clearTestGame = callable<[], boolean>("clear_test_game");
 export const reloadSettings = callable<[], PluginSettings>("reload_settings");
 export const saveRefreshIntervalBackend = callable<[interval: number], boolean>("set_refresh_interval");
 export const saveAutoRefreshBackend = callable<[enabled: boolean], boolean>("set_auto_refresh");
@@ -29,7 +28,6 @@ export const setTrackedGame = callable<[app_id: number, name: string], boolean>(
 export const clearTrackedGame = callable<[], boolean>("clear_tracked_game");
 export const setSteamApiKey = callable<[api_key: string], boolean>("set_steam_api_key");
 export const setSteamUserId = callable<[user_id: string], boolean>("set_steam_user_id");
-export const setTestGame = callable<[app_id: number], boolean>("set_test_game");
 
 export const isDesktopMode = callable<[], boolean>("is_desktop_mode");
 
