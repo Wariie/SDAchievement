@@ -7,6 +7,7 @@ import {
   ButtonItem,
 } from "@decky/ui";
 import { toaster } from "@decky/api";
+import { IconButton } from "../common/IconButton";
 import { hybridAPI } from "../../services/hybridApi";
 import { UseSettingsReturn } from "../../hooks/useSettings";
 import { FaBug, FaCheck, FaExclamationTriangle, FaInfoCircle, FaKey, FaSync, FaTimes, FaTrash } from "../../utils/icons";
@@ -161,16 +162,10 @@ export const TroubleshootingModal: VFC<TroubleshootingModalProps> = ({
               <span style={{ fontSize: "12px", opacity: 0.8 }}>
                 System health check
               </span>
-              <ButtonItem
-                layout="inline"
-                onClick={runDiagnostics}
-                disabled={isRunningDiagnostics}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px" }}>
-                  <FaSync style={{ fontSize: "10px" }} />
-                  {isRunningDiagnostics ? "Checking..." : "Refresh"}
-                </div>
-              </ButtonItem>
+              <IconButton onClick={runDiagnostics} style={{ fontSize: "11px", gap: "6px" }}>
+                <FaSync style={{ fontSize: "10px" }} />
+                {isRunningDiagnostics ? "Checking..." : "Refresh"}
+              </IconButton>
             </div>
           </PanelSectionRow>
 
