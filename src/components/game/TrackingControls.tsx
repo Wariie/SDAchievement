@@ -3,7 +3,6 @@ import { VFC } from "react";
 import { PanelSection, PanelSectionRow, ButtonItem } from "@decky/ui";
 import { FaEye, FaPlus } from "../../utils/icons";
 import { GameInfo, TrackedGame } from "../../models";
-import { TrackedGameActions } from "./TrackedGameActions";
 
 interface TrackingControlsProps {
   game: GameInfo | null;
@@ -41,29 +40,24 @@ export const TrackingControls: VFC<TrackingControlsProps> = ({
     );
   }
 
+  // Tracked game: change / clear live in the banner's menu
+  if (viewMode !== "current" || trackedGame) return null;
+
   return (
     <PanelSection>
       {/* Current game - offer to track */}
-      {viewMode === "current" && !trackedGame && (
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            onClick={() => onSetTracked({ app_id: game.app_id, name: game.name })}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" }}>
-              <FaPlus style={{ fontSize: "12px" }} />
-              Track This Game
-            </div>
-          </ButtonItem>
-        </PanelSectionRow>
-      )}
+      <PanelSectionRow>
+        <ButtonItem
+          layout="below"
+          onClick={() => onSetTracked({ app_id: game.app_id, name: game.name })}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" }}>
+            <FaPlus style={{ fontSize: "12px" }} />
+            Track This Game
+          </div>
+        </ButtonItem>
+      </PanelSectionRow>
 
-      {/* Tracked game - change / clear on one row */}
-      {viewMode === "tracked" && trackedGame && (
-        <PanelSectionRow>
-          <TrackedGameActions onChange={onSelectTracked} onClear={onClearTracked} />
-        </PanelSectionRow>
-      )}
     </PanelSection>
   );
 };
