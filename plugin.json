@@ -1,11 +1,16 @@
 {
   "name": "SDAchievement",
   "author": "Guilhem Mateo",
-  "flags": ["debug"],
+  "flags": [],
   "api_version": 1,
   "publish": {
-    "tags": ["achievements", "progress", "steam", "tracker", "root"],
+    "tags": [
+      "achievements",
+      "progress",
+      "steam",
+      "tracker"
+    ],
     "description": "Decky plugin to track game progress and achievements",
-    "image": "https://opengraph.githubassets.com/1/Wariie/SDAchivement"
+    "image": "https://raw.githubusercontent.com/Wariie/SDAchievement/main/assets/overall.jpg"
   }
 }

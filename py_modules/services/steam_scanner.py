@@ -10,6 +10,7 @@ import decky
 from pathlib import Path
 from typing import List, Dict, Optional
 from .localconfig_parser import LocalConfigParser
+from .steam_paths import steam_roots
 
 # Artwork is sent to the panel as a data URL; skip anything unusually large
 MAX_ARTWORK_BYTES = 8 * 1024 * 1024
@@ -21,11 +22,7 @@ class SteamScannerService:
     def __init__(self):
         self.localconfig_parser = None
         self.current_user_id = None
-        self.steam_paths = [
-            Path.home() / ".local/share/Steam",  # Default Steam path on Steam Deck
-            Path("/home/deck/.steam/steam"),      # Alternative path
-            Path("/home/deck/.local/share/Steam"), # Another common path
-        ]
+        self.steam_paths = steam_roots()
         self._cached_steam_path = None  # Cache to prevent repeated logs
         
     def get_steam_path(self) -> Optional[Path]:
