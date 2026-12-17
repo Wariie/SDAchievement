@@ -1,6 +1,8 @@
 // services/api.ts
 import { callable } from "@decky/api";
 import {
+  ApiKeyCheck,
+  ProgressStatus,
   GameArtwork,
   GameInfo,
   PluginSettings
@@ -30,6 +32,12 @@ export const setSteamApiKey = callable<[api_key: string], boolean>("set_steam_ap
 export const setSteamUserId = callable<[user_id: string], boolean>("set_steam_user_id");
 
 export const isDesktopMode = callable<[], boolean>("is_desktop_mode");
+
+// Steam client language (e.g. "french") for achievement names and descriptions
+export const setLanguage = callable<[language: string], boolean>("set_language");
+export const validateApiKey = callable<[api_key: string], ApiKeyCheck>("validate_api_key");
+export const checkApiStatus = callable<[], ApiKeyCheck>("check_api_status");
+export const getProgressStatus = callable<[], ProgressStatus>("get_progress_status");
 
 // Achievement Progress
 export const getAchievementProgress = callable<[force_refresh?: boolean], any>("get_achievement_progress");

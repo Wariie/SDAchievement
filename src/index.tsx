@@ -18,7 +18,8 @@ import { useAchievements } from "./hooks/useAchievements";
 
 // Import services
 import { hybridAPI } from "./services/hybridApi";
-import { steamClientAPI } from "./utils/steam_client";
+import { steamClientAPI, getSteamLanguage } from "./utils/steam_client";
+import { setLanguage } from "./services/api";
 import { FaTrophy } from "./utils/icons";
 import { logger } from "./utils/logger";
 
@@ -101,6 +102,13 @@ const Content: VFC = () => {
   useEffect(() => {
     const initializePlugin = async () => {
       try {
+        // Achievement names/descriptions follow the Steam client language
+        try {
+          await setLanguage(await getSteamLanguage());
+        } catch (error) {
+          logger.warn("Failed to set language:", error);
+        }
+
         // Load settings first (the tracked game is synced from settings by the effect below)
         await settings.loadPluginSettings();
 
@@ -363,6 +371,7 @@ const Content: VFC = () => {
             overallProgress={achievements.overallProgress}
             recentlyPlayedGames={achievements.recentlyPlayedGames}
             isLoading={achievements.isLoading}
+            loadingMessage={achievements.loadingMessage}
             onFetchRecentlyPlayed={achievements.fetchRecentlyPlayedGames}
           />
         );

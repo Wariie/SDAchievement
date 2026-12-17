@@ -139,6 +139,20 @@ export interface PluginSettings {
   api_key_set?: boolean;
   error?: string;
 }
+// Result of checking the Steam API key / profile with one Steam request
+export interface ApiKeyCheck {
+  status: "valid" | "invalid" | "private" | "unreachable";
+  message?: string;
+  game_count?: number;
+}
+
+// Live counter of a running overall progress calculation
+export interface ProgressStatus {
+  running: boolean;
+  done: number;
+  total: number;
+}
+
 // Banner artwork from the backend: one local image (hero, else grid) as a data URL, or the Store header URL
 export interface GameArtwork {
   hero: string | null;

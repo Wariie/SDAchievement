@@ -168,6 +168,26 @@ export class SteamClientAPI {
 // Export singleton instance
 export const steamClientAPI = new SteamClientAPI();
 
+/**
+ * Steam client UI language as a Steam language name ("english", "french", "schinese", ...),
+ * which is what the Steam Web API expects. Falls back to "english".
+ */
+export const getSteamLanguage = async (timeoutMs: number = 2000): Promise<string> => {
+  try {
+    const fromSettings = window.SteamClient?.Settings?.GetCurrentLanguage
+      ? await Promise.race([
+          window.SteamClient.Settings.GetCurrentLanguage(),
+          new Promise<string>((resolve) => setTimeout(() => resolve(""), timeoutMs))
+        ])
+      : "";
+    if (fromSettings) return fromSettings.toLowerCase();
+  } catch (error) {
+    logger.debug('GetCurrentLanguage unavailable:', error);
+  }
+  const locale = (window as any).LocalizationManager?.m_rgLocalesToUse?.[0];
+  return typeof locale === "string" && locale ? locale.toLowerCase() : "english";
+};
+
 // Export utility functions for easy access
 export const getSteamUser = () => steamClientAPI.getCurrentUser();
 export const isSteamClientAvailable = () => steamClientAPI.isAvailable();

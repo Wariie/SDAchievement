@@ -9,7 +9,9 @@ import {
   PanelSectionRow
 } from "@decky/ui";
 import { FaKey, FaExternalLinkAlt, FaCheck, FaTimes, FaClipboard } from "../../utils/icons";
+import { toaster } from "@decky/api";
 import { hybridAPI } from "../../services/hybridApi";
+import { validateApiKey as checkKeyWithSteam } from "../../services/api";
 import { logger } from "../../utils/logger";
 
 interface ApiKeyModalProps {
@@ -75,8 +77,21 @@ export const ApiKeyModal: VFC<ApiKeyModalProps> = ({
 
     setIsSaving(true);
     try {
+      // One Steam request tells whether the key works before it is saved
+      setValidationMessage("Checking key with Steam...");
+      const check = await checkKeyWithSteam(apiKey.trim()).catch(() => null);
+      if (check?.status === "invalid") {
+        setValidationMessage(`✗ ${check.message || "Steam rejected this API key"}`);
+        return;
+      }
+
       const success = await onSave(apiKey.trim());
       if (success) {
+        if (check?.status === "private") {
+          toaster.toast({ title: "API key saved - profile is private", body: check.message || "", critical: true });
+        } else if (!check || check.status === "unreachable") {
+          toaster.toast({ title: "API key saved", body: "Steam could not be reached to verify the key." });
+        }
         closeModal?.();
       } else {
         setValidationMessage("Failed to save API key. Please try again.");
